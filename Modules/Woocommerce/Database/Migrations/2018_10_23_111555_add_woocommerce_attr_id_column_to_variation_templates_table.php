@@ -14,11 +14,11 @@ class AddWoocommerceAttrIdColumnToVariationTemplatesTable extends Migration
     public function up()
     {
         Schema::table('variation_templates', function (Blueprint $table) {
-            $table->integer('woocommerce_attr_id')->nullable()->after('business_id');
+            if (! Schema::hasColumn('variation_templates', 'woocommerce_attr_id')) {                $table->integer('woocommerce_attr_id')->nullable()->after('business_id');            }
         });
 
         Schema::table('variations', function (Blueprint $table) {
-            $table->integer('woocommerce_variation_id')->nullable()->after('product_variation_id');
+            if (! Schema::hasColumn('variations', 'woocommerce_variation_id')) {                $table->integer('woocommerce_variation_id')->nullable()->after('product_variation_id');            }
         });
     }
 

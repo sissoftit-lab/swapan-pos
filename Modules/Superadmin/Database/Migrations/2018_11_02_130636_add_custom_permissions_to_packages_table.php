@@ -14,8 +14,8 @@ class AddCustomPermissionsToPackagesTable extends Migration
     public function up()
     {
         Schema::table('packages', function (Blueprint $table) {
-            $table->longText('custom_permissions')->after('price')
-                ->default(null);
+            if (! Schema::hasColumn('packages', 'custom_permissions')) {                $table->longText('custom_permissions')->after('price')
+                ->default(null);            }
         });
     }
 

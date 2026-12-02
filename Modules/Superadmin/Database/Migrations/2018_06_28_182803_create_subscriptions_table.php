@@ -13,6 +13,10 @@ class CreateSubscriptionsTable extends Migration
      */
     public function up()
     {
+        if (Schema::hasTable('subscriptions')) {
+            return;
+        }
+
         Schema::create('subscriptions', function (Blueprint $table) {
             $table->increments('id');
 

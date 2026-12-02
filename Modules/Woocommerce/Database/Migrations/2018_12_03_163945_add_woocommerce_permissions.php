@@ -14,11 +14,11 @@ class AddWoocommercePermissions extends Migration
      */
     public function up()
     {
-        Permission::create(['name' => 'woocommerce.syc_categories']);
-        Permission::create(['name' => 'woocommerce.sync_products']);
-        Permission::create(['name' => 'woocommerce.sync_orders']);
-        Permission::create(['name' => 'woocommerce.map_tax_rates']);
-        Permission::create(['name' => 'woocommerce.access_woocommerce_api_settings']);
+        Permission::findOrCreate('woocommerce.syc_categories');
+        Permission::findOrCreate('woocommerce.sync_products');
+        Permission::findOrCreate('woocommerce.sync_orders');
+        Permission::findOrCreate('woocommerce.map_tax_rates');
+        Permission::findOrCreate('woocommerce.access_woocommerce_api_settings');
     }
 
     /**

@@ -14,7 +14,7 @@ class AddWoocommerceTaxRateIdColumnToTaxRatesTable extends Migration
     public function up()
     {
         Schema::table('tax_rates', function (Blueprint $table) {
-            $table->integer('woocommerce_tax_rate_id')->nullable()->after('created_by');
+            if (! Schema::hasColumn('tax_rates', 'woocommerce_tax_rate_id')) {                $table->integer('woocommerce_tax_rate_id')->nullable()->after('created_by');            }
         });
     }
 

@@ -13,6 +13,10 @@ class CreateWoocommerceSyncLogsTable extends Migration
      */
     public function up()
     {
+        if (Schema::hasTable('woocommerce_sync_logs')) {
+            return;
+        }
+
         Schema::create('woocommerce_sync_logs', function (Blueprint $table) {
             $table->increments('id');
             $table->integer('business_id');

@@ -14,10 +14,12 @@ class AddModuleVersionToSystemTable extends Migration
      */
     public function up()
     {
-        DB::table('system')->insert([
-            'key'=>'woocommerce_version', 
-            'value' => config('woocommerce.module_version')
-        ]);
+        if (! DB::table('system')->where('key', 'woocommerce_version')->exists()) {
+            DB::table('system')->insert([
+                'key'=>'woocommerce_version',
+                'value' => config('woocommerce.module_version')
+            ]);
+        }
     }
 
     /**

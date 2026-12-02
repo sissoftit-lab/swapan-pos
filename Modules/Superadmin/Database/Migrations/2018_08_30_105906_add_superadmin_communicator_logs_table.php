@@ -13,6 +13,10 @@ class AddSuperadminCommunicatorLogsTable extends Migration
      */
     public function up()
     {
+        if (Schema::hasTable('superadmin_communicator_logs')) {
+            return;
+        }
+
         Schema::create('superadmin_communicator_logs', function (Blueprint $table) {
             $table->increments('id');
             $table->text('business_ids')->nullable();

@@ -14,9 +14,11 @@ class AddBusinessBasedUsernameSettingsToSystemTable extends Migration
      */
     public function up()
     {
-        DB::table('system')->insert(
-            ['key'=>'enable_business_based_username', 'value' => 0]
-        );
+        if (! DB::table('system')->where('key', 'enable_business_based_username')->exists()) {
+            DB::table('system')->insert(
+                ['key'=>'enable_business_based_username', 'value' => 0]
+            );
+        }
     }
 
     /**

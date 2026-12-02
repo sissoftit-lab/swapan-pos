@@ -14,7 +14,7 @@ class AddRowsToSystemTable extends Migration
      */
     public function up()
     {
-        DB::table('system')->insert([
+        $rows = [
                 ['key'=>'superadmin_version', 'value' => config('superadmin.module_version')],
                 ['key'=>'app_currency_id', 'value' => 2],
                 ['key'=>'invoice_business_name', 'value' => env('APP_NAME')],
@@ -24,8 +24,13 @@ class AddRowsToSystemTable extends Migration
                 ['key'=>'invoice_business_city', 'value' => 'City'],
                 ['key'=>'invoice_business_country', 'value' => 'Country'],
                 ['key'=>'email', 'value' => 'superadmin@example.com']
-            ]
-        );
+        ];
+
+        foreach ($rows as $row) {
+            if (! DB::table('system')->where('key', $row['key'])->exists()) {
+                DB::table('system')->insert($row);
+            }
+        }
     }
 
     /**
