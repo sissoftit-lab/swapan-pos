@@ -1,0 +1,14 @@
+{
+    "name": "Products",
+    "alias": "products",
+    "description": "Product management module (starter)",
+    "keywords": [],
+    "active": 0,
+    "order": 1,
+    "providers": [
+        "Modules\\Products\\Providers\\ProductsServiceProvider"
+    ],
+    "aliases": {},
+    "files": [],
+    "requires": []
+}

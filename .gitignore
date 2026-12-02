@@ -1,0 +1,62 @@
+# Laravel / PHP .gitignore for swapan-pos
+
+# Dependencies (restore with: composer install / npm install)
+/vendor/
+/node_modules/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+auth.json
+
+# Build and generated assets
+/public/hot
+/public/storage
+/public/mix-manifest.json
+/public/js/mix-manifest.json
+/public/css/mix-manifest.json
+/mix-manifest.json
+/.phpunit.cache
+/.phpunit.result.cache
+/.fleet
+/.idea
+/.vscode
+*.swp
+*.swo
+
+# Laravel storage (keep directory structure via .gitkeep)
+/storage/*.key
+/storage/app/*
+!/storage/app/.gitignore
+!/storage/app/public/
+/storage/app/public/*
+!/storage/app/public/.gitignore
+/storage/framework/cache/*
+!/storage/framework/cache/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/testing/*
+!/storage/framework/testing/.gitignore
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+/storage/debugbar/*
+/storage/logs/*
+!/storage/logs/.gitignore
+
+# Uploaded user files
+/public/uploads/*
+!/public/uploads/.gitkeep
+
+# Logs, caches and local databases
+*.log
+error_log
+*.sqlite
+*.sqlite3
+/bootstrap/cache/*
+!/bootstrap/cache/.gitignore
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini

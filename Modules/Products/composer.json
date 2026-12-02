@@ -1,0 +1,17 @@
+{
+    "name": "modules/products",
+    "description": "Products module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Products\\": ""
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Modules\\Products\\Providers\\ProductsServiceProvider"
+            ]
+        }
+    }
+}
