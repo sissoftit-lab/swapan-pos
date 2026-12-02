@@ -18,7 +18,13 @@ class Handler
      */
     public static function notify(Throwable $exception): void
     {
-        if (config('app.env') != 'demo') {
+        // Errors thrown while the app is still booting (before the config
+        // service exists) must not be masked by this reporter.
+        try {
+            if (config('app.env') != 'demo') {
+                return;
+            }
+        } catch (Throwable $ex) {
             return;
         }
 
