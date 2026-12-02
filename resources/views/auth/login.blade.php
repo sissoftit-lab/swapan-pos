@@ -3,96 +3,95 @@
 
 @section('content')
 
-<div class="container">
-    <div class="row">
-        <div class="col-md-8 col-md-offset-2">
-            <div class="panel panel-default">
-                <div class="panel-heading">@lang('lang_v1.login')</div>
-                <div class="panel-body">
-                    <form class="form-horizontal" method="POST" action="{{ route('login') }}">
-                        {{ csrf_field() }}
+<style>
+    body.register-page { background:#0f172a; }
+    .auth-wrap{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1000;overflow-y:auto;display:flex;align-items:center;justify-content:center;padding:24px;
+        background:radial-gradient(circle at 15% 20%,#3b82f6 0,transparent 40%),radial-gradient(circle at 85% 80%,#8b5cf6 0,transparent 40%),#0f172a;
+        font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+    .auth-card{width:100%;max-width:420px;margin:0 auto;background:#fff;border-radius:18px;padding:40px 36px;box-shadow:0 25px 60px rgba(0,0,0,.35)}
+    .auth-logo{width:64px;height:64px;margin:0 auto 16px;border-radius:16px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center}
+    .auth-card h2{margin:0 0 4px;text-align:center;font-weight:700;color:#0f172a;font-size:24px}
+    .auth-card .sub{text-align:center;color:#64748b;margin-bottom:28px;font-size:14px}
+    .auth-card label{font-weight:600;color:#334155;font-size:13px;margin-bottom:6px}
+    .auth-input{position:relative}
+    .auth-input i{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#94a3b8}
+    .auth-input .form-control{height:46px;padding-left:40px;border-radius:10px;border:1px solid #e2e8f0;box-shadow:none;background:#f8fafc;transition:.2s}
+    .auth-input .form-control:focus{border-color:#3b82f6;background:#fff;box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+    .auth-card .has-error .form-control{border-color:#ef4444}
+    .auth-row{display:flex;justify-content:space-between;align-items:center;margin:6px 0 22px;font-size:13px}
+    .auth-row .checkbox{margin:0}
+    .auth-row label{font-weight:500;margin:0}
+    .auth-btn{width:100%;height:48px;border:0;border-radius:10px;color:#fff;font-weight:600;font-size:15px;background:linear-gradient(135deg,#3b82f6,#6366f1);box-shadow:0 8px 20px rgba(99,102,241,.4);transition:.2s}
+    .auth-btn:hover{transform:translateY(-1px);box-shadow:0 12px 24px rgba(99,102,241,.5)}
+    .auth-demo{max-width:720px;margin:24px auto 0}
+</style>
+<div class="auth-wrap">
+  <div style="width:100%">
+    <div class="auth-card">
+        <div class="auth-logo"><i class="fa fa-shopping-cart"></i></div>
+        <h2>{{ config('app.name', 'POS') }}</h2>
+        <div class="sub">Sign in to continue to your dashboard</div>
+        <form method="POST" action="{{ route('login') }}">
+            {{ csrf_field() }}
+            @php
+                $username = old('username');
+                $password = null;
+                if(config('app.env') == 'demo'){
+                    $username = 'admin';
+                    $password = '123456';
 
-                        <div class="form-group{{ $errors->has('username') ? ' has-error' : '' }}">
-                            <label for="username" class="col-md-4 control-label">@lang('lang_v1.username')</label>
-
-                            <div class="col-md-6">
-                                @php
-                                    $username = old('username');
-                                    $password = null;
-                                    if(config('app.env') == 'demo'){
-                                        $username = 'admin';
-                                        $password = '123456';
-
-                                        $demo_types = array(
-                                            'all_in_one' => 'admin',
-                                            'super_market' => 'admin',
-                                            'pharmacy' => 'admin-pharmacy',
-                                            'electronics' => 'admin-electronics',
-                                            'services' => 'admin-services',
-                                            'restaurant' => 'admin-restaurant',
-                                            'superadmin' => 'superadmin',
-                                            'woocommerce' => 'woocommerce_user'
-                                        );
-                                        if( !empty($_GET['demo_type']) && array_key_exists($_GET['demo_type'], $demo_types) ){
-                                            $username = $demo_types[$_GET['demo_type']];
-                                        }
-                                    }
-                                @endphp
-                                <input id="username" type="text" class="form-control" name="username" value="{{ $username }}" required autofocus>
-
-                                @if ($errors->has('username'))
-                                    <span class="help-block">
-                                        <strong>{{ $errors->first('username') }}</strong>
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
-
-                        <div class="form-group{{ $errors->has('password') ? ' has-error' : '' }}">
-                            <label for="password" class="col-md-4 control-label">@lang('lang_v1.password')</label>
-
-                            <div class="col-md-6">
-                                <input id="password" type="password" class="form-control" name="password"
-                                value="{{ $password }}" required>
-
-                                @if ($errors->has('password'))
-                                    <span class="help-block">
-                                        <strong>{{ $errors->first('password') }}</strong>
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <div class="col-md-6 col-md-offset-4">
-                                <div class="checkbox">
-                                    <label>
-                                        <input type="checkbox" name="remember" {{ old('remember') ? 'checked' : '' }}> @lang('lang_v1.remember_me')
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <div class="col-md-8 col-md-offset-4">
-                                <button type="submit" class="btn btn-primary">
-                                    @lang('lang_v1.login')
-                                </button>
-                                @if(config('app.env') != 'demo')
-                                <a class="btn btn-link" href="{{ route('password.request') }}">
-                                    @lang('lang_v1.forgot_your_password')
-                                </a>
-                                @endif
-                            </div>
-                        </div>
-                    </form>
+                    $demo_types = array(
+                        'all_in_one' => 'admin',
+                        'super_market' => 'admin',
+                        'pharmacy' => 'admin-pharmacy',
+                        'electronics' => 'admin-electronics',
+                        'services' => 'admin-services',
+                        'restaurant' => 'admin-restaurant',
+                        'superadmin' => 'superadmin',
+                        'woocommerce' => 'woocommerce_user'
+                    );
+                    if( !empty($_GET['demo_type']) && array_key_exists($_GET['demo_type'], $demo_types) ){
+                        $username = $demo_types[$_GET['demo_type']];
+                    }
+                }
+            @endphp
+            <div class="form-group{{ $errors->has('username') ? ' has-error' : '' }}">
+                <label for="username">@lang('lang_v1.username')</label>
+                <div class="auth-input">
+                    <i class="fa fa-user"></i>
+                    <input id="username" type="text" class="form-control" name="username" value="{{ $username }}" required autofocus>
                 </div>
+                @if ($errors->has('username'))
+                    <span class="help-block"><strong>{{ $errors->first('username') }}</strong></span>
+                @endif
             </div>
-        </div>
+
+            <div class="form-group{{ $errors->has('password') ? ' has-error' : '' }}">
+                <label for="password">@lang('lang_v1.password')</label>
+                <div class="auth-input">
+                    <i class="fa fa-lock"></i>
+                    <input id="password" type="password" class="form-control" name="password" value="{{ $password }}" required>
+                </div>
+                @if ($errors->has('password'))
+                    <span class="help-block"><strong>{{ $errors->first('password') }}</strong></span>
+                @endif
+            </div>
+
+            <div class="auth-row">
+                <div class="checkbox">
+                    <label><input type="checkbox" name="remember" {{ old('remember') ? 'checked' : '' }}> @lang('lang_v1.remember_me')</label>
+                </div>
+                @if(config('app.env') != 'demo')
+                    <a href="{{ route('password.request') }}">@lang('lang_v1.forgot_your_password')</a>
+                @endif
+            </div>
+
+            <button type="submit" class="auth-btn">@lang('lang_v1.login')</button>
+        </form>
     </div>
     @if(config('app.env') == 'demo' && true)
-    <div class="row">
-        <div class="col-md-8 col-md-offset-2">
+    <div class="row auth-demo">
+        <div class="col-md-12">
             <div class="panel panel-default">
                 <div class="panel-heading"><h4>Demo Shops <small><i> Demos are for example purpose only, this application <u>can be used in many other similar businesses.</u></i></small></h4></div>
                 <div class="panel-body">
@@ -140,6 +139,7 @@
          </div>
     </div>           
     @endif
+  </div>
 </div>
 @stop
 @section('javascript')

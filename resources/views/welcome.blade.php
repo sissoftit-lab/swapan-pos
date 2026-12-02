@@ -4,101 +4,67 @@
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-
         <title>{{ config('app.name', 'ultimatePOS') }}</title>
-
-        <!-- Fonts -->
-        <link href="https://fonts.googleapis.com/css?family=Raleway:100,300,600" rel="stylesheet" type="text/css">
-
-        <!-- Styles -->
+        <link href="https://fonts.googleapis.com/css?family=Poppins:300,400,600,700" rel="stylesheet" type="text/css">
         <style>
-            html, body {
-                background-color: #fff;
-                color: #636b6f;
-                font-family: 'Raleway', sans-serif;
-                font-weight: 100;
-                height: 100vh;
-                margin: 0;
-                background-color: #ffffff;
-                background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%239C92AC' fill-opacity='0.12'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-            }
-
-            .full-height {
-                height: 100vh;
-            }
-
-            .flex-center {
-                align-items: center;
-                display: flex;
-                justify-content: center;
-            }
-
-            .position-ref {
-                position: relative;
-            }
-
-            .top-right {
-                position: absolute;
-                right: 10px;
-                top: 18px;
-            }
-
-            .content {
-                text-align: center;
-            }
-
-            .title {
-                font-size: 84px;
-            }
-
-            .links > a {
-                color: #636b6f;
-                padding: 0 25px;
-                font-size: 3em;
-                font-weight: 600;
-                letter-spacing: .1rem;
-                text-decoration: none;
-                text-transform: uppercase;
-            }
-
-            .m-b-md {
-                margin-bottom: 30px;
-            }
-
-            .tagline{
-                font-size:25px;
-                font-weight: 300;
-            }
+            *{box-sizing:border-box}
+            html,body{margin:0;height:100%;font-family:'Poppins','Segoe UI',sans-serif;color:#fff}
+            body{min-height:100vh;display:flex;flex-direction:column;overflow:hidden;
+                background:radial-gradient(circle at 15% 20%,#3b82f6 0,transparent 42%),radial-gradient(circle at 85% 80%,#8b5cf6 0,transparent 42%),#0f172a}
+            body:before,body:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.06);z-index:0}
+            body:before{width:420px;height:420px;top:-120px;right:-100px}
+            body:after{width:300px;height:300px;bottom:-90px;left:-70px}
+            nav{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:24px 48px}
+            .brand{font-weight:700;font-size:20px;letter-spacing:.3px}
+            .btn{display:inline-block;text-decoration:none;font-weight:600;border-radius:999px;transition:.2s}
+            .btn-ghost{padding:10px 26px;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
+            .btn-ghost:hover{background:#fff;color:#1e293b}
+            main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px}
+            .logo{width:92px;height:92px;border-radius:24px;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.3);
+                display:flex;align-items:center;justify-content:center;margin-bottom:28px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+            .logo svg{width:46px;height:46px}
+            h1{margin:0 0 12px;font-size:clamp(36px,7vw,72px);font-weight:700;line-height:1.1}
+            .tagline{margin:0 0 36px;font-size:clamp(15px,2vw,20px);font-weight:300;color:rgba(255,255,255,.8);max-width:560px}
+            .btn-primary{padding:15px 44px;font-size:16px;color:#4338ca;background:#fff;box-shadow:0 14px 34px rgba(0,0,0,.3)}
+            .btn-primary:hover{transform:translateY(-2px);box-shadow:0 18px 40px rgba(0,0,0,.35)}
+            footer{position:relative;z-index:1;text-align:center;padding:20px;font-size:13px;color:rgba(255,255,255,.55)}
+            @media(max-width:600px){nav{padding:18px 20px}}
         </style>
     </head>
     <body>
-        <div class="flex-center position-ref full-height">
-            <div class="top-right links">
-
+        <nav>
+            <div class="brand">{{ config('app.name', 'ultimatePOS') }}</div>
+            <div>
                 @if (Route::has('login'))
                     @if (Auth::check())
-                        <a href="{{ action('HomeController@index') }}">@lang('home.home')</a>
+                        <a class="btn btn-ghost" href="{{ action('HomeController@index') }}">@lang('home.home')</a>
                     @else
-                        <a href="{{ action('Auth\LoginController@login') }}">@lang('lang_v1.login')</a>
-                        @if(env('ALLOW_REGISTRATION', true))
-                            <!--<a href="{{ route('business.getRegister') }}">@lang('lang_v1.register')</a>-->
-                        @endif
+                        <a class="btn btn-ghost" href="{{ action('Auth\LoginController@login') }}">@lang('lang_v1.login')</a>
                     @endif
                 @endif
-
                 @if(Route::has('pricing') && config('app.env') != 'demo')
                     <a style="display:none" href="{{ action('\Modules\Superadmin\Http\Controllers\PricingController@index') }}">@lang('superadmin::lang.pricing')</a>
                 @endif
             </div>
+        </nav>
 
-            <div class="content">
-                <div class="title m-b-md" style="font-weight: 600 !important">
-                    {{ config('app.name', 'ultimatePOS') }}
-                </div>
-                <p class="tagline">
-                    {{ env('APP_TITLE', '') }}
-                </p>
+        <main>
+            <div class="logo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 7H6"/></svg>
             </div>
-        </div>
+            <h1>{{ config('app.name', 'ultimatePOS') }}</h1>
+            @if(env('APP_TITLE'))
+                <p class="tagline">{{ env('APP_TITLE') }}</p>
+            @endif
+            @if (Route::has('login'))
+                @if (Auth::check())
+                    <a class="btn btn-primary" href="{{ action('HomeController@index') }}">@lang('home.home')</a>
+                @else
+                    <a class="btn btn-primary" href="{{ action('Auth\LoginController@login') }}">@lang('lang_v1.login')</a>
+                @endif
+            @endif
+        </main>
+
+        <footer>&copy; {{ date('Y') }} {{ config('app.name', 'ultimatePOS') }}</footer>
     </body>
 </html>
