@@ -61,35 +61,16 @@ class SellController extends Controller
         if (request()->ajax()) {
             $business_id = request()->session()->get('user.business_id');
 
-            // Pre-aggregate payments / cost once, instead of per-row subqueries
-            $payments_agg = DB::table('transaction_payments')
-                ->select('transaction_id', DB::raw('SUM(IF(is_return = 1, -1*amount, amount)) as total_paid'), DB::raw('SUM(amount) as raw_paid'))
-                ->groupBy('transaction_id');
-
-            $cost_agg = DB::table('transaction_sell_lines as TSL')
-                ->join('variations as v', 'TSL.variation_id', '=', 'v.id')
-                ->join('transactions as T', 'T.id', '=', 'TSL.transaction_id')
-                ->where('T.business_id', $business_id)
-                ->where('T.type', 'sell')
-                ->select('TSL.transaction_id', DB::raw('SUM(TSL.quantity * v.dpp_inc_tax) as total_cost'))
-                ->groupBy('TSL.transaction_id');
-
+            // Light base query (no GROUP BY, no aggregate joins). The aggregates below are
+            // scalar subqueries in the select list: MySQL evaluates them only for the rows
+            // on the current page, and DataTables' count query drops them entirely.
             $sells = Transaction::leftJoin('contacts', 'transactions.contact_id', '=', 'contacts.id')
-                ->leftJoinSub($payments_agg, 'tp', 'transactions.id', '=', 'tp.transaction_id')
-                ->leftJoinSub($cost_agg, 'cost', 'transactions.id', '=', 'cost.transaction_id')
                 ->join(
                     'business_locations AS bl',
                     'transactions.location_id',
                     '=',
                     'bl.id'
                 )
-                ->leftJoin(
-                    'transactions AS SR',
-                    'transactions.id',
-                    '=',
-                    'SR.return_parent_id'
-                )
-                ->leftJoinSub($payments_agg, 'srp', 'SR.id', '=', 'srp.transaction_id')
                 ->where('transactions.business_id', $business_id)
                 ->where('transactions.type', 'sell')
                 ->where('transactions.status', 'final')
@@ -101,15 +82,21 @@ class SellController extends Controller
                     'contacts.name',
                     'transactions.payment_status',
                     'transactions.final_total',
-                    DB::raw('MAX(tp.total_paid) as total_paid'),
                     'bl.name as business_location',
-                    DB::raw('COUNT(SR.id) as return_exists'),
-                    DB::raw('MAX(srp.raw_paid) as return_paid'),
-                    DB::raw('MAX(cost.total_cost) as total_cost'),
-
-                        
-                    DB::raw('COALESCE(SR.final_total, 0) as amount_return'),
-                    'SR.id as return_transaction_id'
+                    DB::raw('(SELECT SUM(IF(tp.is_return = 1, -1*tp.amount, tp.amount))
+                        FROM transaction_payments AS tp WHERE tp.transaction_id = transactions.id) as total_paid'),
+                    DB::raw('(SELECT COUNT(*) FROM transactions AS SR
+                        WHERE SR.return_parent_id = transactions.id) as return_exists'),
+                    DB::raw('(SELECT SUM(TP2.amount) FROM transaction_payments AS TP2
+                        JOIN transactions AS SR2 ON SR2.id = TP2.transaction_id
+                        WHERE SR2.return_parent_id = transactions.id) as return_paid'),
+                    DB::raw('(SELECT SUM(TSL.quantity * v.dpp_inc_tax) FROM transaction_sell_lines AS TSL
+                        JOIN variations AS v ON TSL.variation_id = v.id
+                        WHERE TSL.transaction_id = transactions.id) as total_cost'),
+                    DB::raw('(SELECT COALESCE(SUM(SR3.final_total), 0) FROM transactions AS SR3
+                        WHERE SR3.return_parent_id = transactions.id) as amount_return'),
+                    DB::raw('(SELECT MIN(SR4.id) FROM transactions AS SR4
+                        WHERE SR4.return_parent_id = transactions.id) as return_transaction_id')
                 );
 
 
@@ -142,8 +129,9 @@ class SellController extends Controller
             if (!empty(request()->start_date) && !empty(request()->end_date)) {
                 $start = request()->start_date;
                 $end =  request()->end_date;
-                $sells->whereDate('transactions.transaction_date', '>=', $start)
-                            ->whereDate('transactions.transaction_date', '<=', $end);
+                // Sargable range (whereDate() would prevent index use)
+                $sells->where('transactions.transaction_date', '>=', $start . ' 00:00:00')
+                            ->where('transactions.transaction_date', '<', date('Y-m-d', strtotime($end . ' +1 day')) . ' 00:00:00');
             }
 
             //Check is_direct sell
@@ -165,8 +153,6 @@ class SellController extends Controller
             if ($this->moduleUtil->isModuleInstalled('Woocommerce')) {
                 $sells->addSelect('transactions.woocommerce_order_id');
             }
-            $sells->groupBy('transactions.id');
-
             if(!empty(request()->suspended)) {
                 $is_tables_enabled = $this->transactionUtil->isModuleEnabled('tables');
                 $is_service_staff_enabled = $this->transactionUtil->isModuleEnabled('service_staff');
@@ -189,10 +175,11 @@ class SellController extends Controller
             }
 
             return Datatables::of($sells)
+                ->skipTotalRecords()
                 ->addColumn(
                     'action',
                     '<div class="btn-group">
-                    <button type="button" class="btn btn-info dropdown-toggle btn-xs" 
+                    <button type="button" class="btn btn-info dropdown-toggle btn-xs"
                         data-toggle="dropdown" aria-expanded="false">' .
                         __("messages.actions") .
                         '<span class="caret"></span><span class="sr-only">Toggle Dropdown
