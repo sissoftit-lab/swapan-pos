@@ -14,8 +14,20 @@ class ModifyTransactionsTableForExpenses extends Migration
      */
     public function up()
     {
-        DB::statement("ALTER TABLE transactions MODIFY COLUMN type ENUM('purchase','sell', 'expense')");
-        DB::statement("ALTER TABLE transactions MODIFY COLUMN contact_id INT(11) UNSIGNED DEFAULT NULL");
+        // Each MODIFY rebuilds the whole table, so only run when really needed.
+        $columns = collect(DB::select(
+            "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'transactions'
+             AND COLUMN_NAME IN ('type', 'contact_id')"
+        ))->keyBy('COLUMN_NAME');
+
+        if (! isset($columns['type']) || strpos($columns['type']->COLUMN_TYPE, "'expense'") === false) {
+            DB::statement("ALTER TABLE transactions MODIFY COLUMN type ENUM('purchase','sell', 'expense')");
+        }
+
+        if (! isset($columns['contact_id']) || $columns['contact_id']->IS_NULLABLE !== 'YES') {
+            DB::statement("ALTER TABLE transactions MODIFY COLUMN contact_id INT(11) UNSIGNED DEFAULT NULL");
+        }
 
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
