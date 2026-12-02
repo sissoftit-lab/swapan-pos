@@ -23,7 +23,7 @@ class CreateBookingsTable extends Migration
                             ],
                         ];
         foreach ($insert_data as $data) {
-            Permission::create($data);
+            Permission::findOrCreate($data['name'], $data['guard_name']);
         }
 
         if (! Schema::hasTable('bookings')) {

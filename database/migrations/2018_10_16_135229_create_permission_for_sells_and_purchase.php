@@ -14,8 +14,8 @@ class CreatePermissionForSellsAndPurchase extends Migration
      */
     public function up()
     {
-        Permission::create(['name' => 'purchase.payments']);
-        Permission::create(['name' => 'sell.payments']);
+        Permission::findOrCreate('purchase.payments');
+        Permission::findOrCreate('sell.payments');
     }
 
     /**

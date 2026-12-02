@@ -18,7 +18,7 @@ class AddOpeningStockPermission extends Migration
                         'guard_name' => 'web'
                     ];
         
-        Permission::create($insert_data);
+        Permission::findOrCreate($insert_data['name'], $insert_data['guard_name']);
     }
 
     /**

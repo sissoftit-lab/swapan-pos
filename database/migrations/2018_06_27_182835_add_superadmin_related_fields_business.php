@@ -25,7 +25,7 @@ class AddSuperadminRelatedFieldsBusiness extends Migration
             });
         }
 
-        DB::table('system')->insert(['key' => 'default_business_active_status', 'value' => 1]);
+        DB::table('system')->updateOrInsert(['key' => 'default_business_active_status'], ['value' => 1]);
     }
 
     /**
