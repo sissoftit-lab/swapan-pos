@@ -13,7 +13,7 @@ class AddLocationIdToTransactionsTable extends Migration
      */
     public function up()
     {
-        if (Schema::hasTable('transactions')) {
+        if (Schema::hasTable('transactions') && ! Schema::hasColumn('transactions', 'location_id')) {
             Schema::table('transactions', function (Blueprint $table) {
                 $table->integer('location_id')->unsigned()->after('business_id');
                 $table->foreign('location_id')->references('id')->on('business_locations');
