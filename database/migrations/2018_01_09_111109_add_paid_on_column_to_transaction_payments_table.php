@@ -23,7 +23,9 @@ class AddPaidOnColumnToTransactionPaymentsTable extends Migration
                 }
 
                 //Indexing
-                $table->index('created_by');
+                if (! Schema::hasColumn('transaction_payments', 'created_by')) {
+                    $table->index('created_by');
+                }
             });
         }
     }
