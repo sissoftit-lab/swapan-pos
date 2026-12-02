@@ -13,13 +13,15 @@ class CreateReferenceCountsTable extends Migration
      */
     public function up()
     {
-        Schema::create('reference_counts', function (Blueprint $table) {
-            $table->increments('id');
-            $table->string('ref_type');
-            $table->integer('ref_count');
-            $table->integer('business_id');
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('reference_counts')) {
+            Schema::create('reference_counts', function (Blueprint $table) {
+                $table->increments('id');
+                $table->string('ref_type');
+                $table->integer('ref_count');
+                $table->integer('business_id');
+                $table->timestamps();
+            });
+        }
     }
 
     /**

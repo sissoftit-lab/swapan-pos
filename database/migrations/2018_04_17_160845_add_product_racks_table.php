@@ -13,18 +13,22 @@ class AddProductRacksTable extends Migration
      */
     public function up()
     {
-        Schema::table('business', function (Blueprint $table) {
-            $table->boolean('enable_racks')->after('default_unit')->default(false);
-        });
+        if (Schema::hasTable('business')) {
+            Schema::table('business', function (Blueprint $table) {
+                $table->boolean('enable_racks')->after('default_unit')->default(false);
+            });
+        }
 
-        Schema::create('product_racks', function (Blueprint $table) {
-            $table->increments('id');
-            $table->integer('business_id')->unsigned();
-            $table->integer('location_id')->unsigned();
-            $table->integer('product_id')->unsigned();
-            $table->string('rack')->nullable();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('product_racks')) {
+            Schema::create('product_racks', function (Blueprint $table) {
+                $table->increments('id');
+                $table->integer('business_id')->unsigned();
+                $table->integer('location_id')->unsigned();
+                $table->integer('product_id')->unsigned();
+                $table->string('rack')->nullable();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

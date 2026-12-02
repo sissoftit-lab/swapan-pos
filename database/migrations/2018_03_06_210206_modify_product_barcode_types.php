@@ -14,10 +14,12 @@ class ModifyProductBarcodeTypes extends Migration
      */
     public function up()
     {
-        Schema::table('products', function (Blueprint $table) {
+        if (Schema::hasTable('products')) {
+            Schema::table('products', function (Blueprint $table) {
             
-            DB::statement("ALTER TABLE `products` CHANGE `barcode_type` `barcode_type` ENUM('C39','C128','EAN13','EAN8','UPCA','UPCE') DEFAULT 'C128' ");
-        });
+                DB::statement("ALTER TABLE `products` CHANGE `barcode_type` `barcode_type` ENUM('C39','C128','EAN13','EAN8','UPCA','UPCE') DEFAULT 'C128' ");
+            });
+        }
     }
 
     /**

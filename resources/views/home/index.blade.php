@@ -1,10 +1,6 @@
 @extends('layouts.app')
 @section('title', __('home.home'))
 
-@section('css')
-    {!! Charts::styles(['highcharts']) !!}
-@endsection
-
 @section('content')
 
 <!-- Content Header (Page header) -->
@@ -30,7 +26,6 @@
         </div>
     </div>
                 
-	<br>
 	<div class="row">
     	<div class="col-md-3 col-sm-6 col-xs-12">
 	      <div class="info-box">
@@ -181,7 +176,6 @@
 	    
 	    <!-- /.col -->
   	</div>
-  	<br>
   	<!-- sales chart start -->
   	<div class="row">
   		<div class="col-sm-12">
@@ -190,7 +184,7 @@
          			<h3 class="box-title">{{ __('home.sells_last_30_days') }}</h3>
          		</div>
 	            <div class="box-body">
-	              {!! $sells_chart_1->html() !!}
+	              <div id="sells_chart_1" style="height:300px;"><p class="text-muted text-center"><i class="fa fa-refresh fa-spin"></i></p></div>
 	            </div>
 	            <!-- /.box-body -->
           	</div>
@@ -204,7 +198,7 @@
          			<h3 class="box-title">{{ __('home.sells_current_fy') }}</h3>
          		</div>
 	            <div class="box-body">
-	              {!! $sells_chart_2->html() !!}
+	              <div id="sells_chart_2" style="height:300px;"><p class="text-muted text-center"><i class="fa fa-refresh fa-spin"></i></p></div>
 	            </div>
 	            <!-- /.box-body -->
           	</div>
@@ -312,9 +306,6 @@
 @stop
 @section('javascript')
     <script src="{{ asset('js/home.js?v=' . $asset_v) }}"></script>
-    {!! Charts::assets(['highcharts']) !!}
-    {!! $sells_chart_1->script() !!}
-    {!! $sells_chart_2->script() !!}
 @endif
 @endsection
 

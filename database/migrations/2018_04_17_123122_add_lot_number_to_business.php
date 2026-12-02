@@ -13,13 +13,17 @@ class AddLotNumberToBusiness extends Migration
      */
     public function up()
     {
-        Schema::table('business', function (Blueprint $table) {
-            $table->boolean('enable_lot_number')->after('enable_purchase_status')->default(false);
-        });
+        if (Schema::hasTable('business')) {
+            Schema::table('business', function (Blueprint $table) {
+                $table->boolean('enable_lot_number')->after('enable_purchase_status')->default(false);
+            });
+        }
 
-        Schema::table('purchase_lines', function (Blueprint $table) {
-            $table->string('lot_number', 256)->after('exp_date')->nullable();
-        });
+        if (Schema::hasTable('purchase_lines')) {
+            Schema::table('purchase_lines', function (Blueprint $table) {
+                $table->string('lot_number', 256)->after('exp_date')->nullable();
+            });
+        }
     }
 
     /**

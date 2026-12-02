@@ -48,6 +48,8 @@
 @yield('css')
 <!-- app css -->
 <link rel="stylesheet" href="{{ asset('css/app.css?v='.$asset_v) }}">
+<!-- theme layer: professional + compact look (must stay last) -->
+<link rel="stylesheet" href="{{ asset('css/theme.css?v='.$asset_v) }}">
 
 @if(isset($pos_layout) && $pos_layout)
 	<style type="text/css">

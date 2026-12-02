@@ -13,15 +13,17 @@ class CreateSellingPriceGroupsTable extends Migration
      */
     public function up()
     {
-        Schema::create('selling_price_groups', function (Blueprint $table) {
-            $table->increments('id');
-            $table->string('name');
-            $table->text('description')->nullable();
-            $table->integer('business_id')->unsigned();
-            $table->foreign('business_id')->references('id')->on('business')->onDelete('cascade');
-            $table->softDeletes();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('selling_price_groups')) {
+            Schema::create('selling_price_groups', function (Blueprint $table) {
+                $table->increments('id');
+                $table->string('name');
+                $table->text('description')->nullable();
+                $table->integer('business_id')->unsigned();
+                $table->foreign('business_id')->references('id')->on('business')->onDelete('cascade');
+                $table->softDeletes();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

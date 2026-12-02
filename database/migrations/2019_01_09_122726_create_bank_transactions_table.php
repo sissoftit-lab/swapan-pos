@@ -13,13 +13,15 @@ class CreateBankTransactionsTable extends Migration
      */
     public function up()
     {
-        Schema::create('bank_transactions', function (Blueprint $table) {
-            $table->increments('id');
-            $table->unsignedInteger('u_id');
-            $table->string('type');
-            $table->unsignedInteger('balance');
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('bank_transactions')) {
+            Schema::create('bank_transactions', function (Blueprint $table) {
+                $table->increments('id');
+                $table->unsignedInteger('u_id');
+                $table->string('type');
+                $table->unsignedInteger('balance');
+                $table->timestamps();
+            });
+        }
     }
 
     /**

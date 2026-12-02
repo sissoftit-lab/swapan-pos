@@ -12,7 +12,6 @@ use App\Utils\BusinessUtil;
 use App\Utils\TransactionUtil;
 use App\Models\BusinessLocation;
 use Datatables;
-use Charts;
 use DB;
 use App\Models\Business;
 class HomeController extends Controller
@@ -60,68 +59,54 @@ class HomeController extends Controller
         $date_filters['this_week']['start'] = date('Y-m-d', strtotime('monday this week'));
         $date_filters['this_week']['end'] = date('Y-m-d', strtotime('sunday this week'));
 
-        $currency = Currency::where('id', request()->session()->get('business.currency_id'))->first();
-        
-        //Chart for sells last 30 days
-        $sells_last_30_days = $this->transactionUtil->getSellsLast30Days($business_id);
-        $labels = [];
-        $values = [];
-        for ($i = 29; $i >= 0; $i--) {
-            $date = \Carbon::now()->subDays($i)->format('Y-m-d');
+        return view('home.index', compact('date_filters'));
+    }
 
-            $labels[] = date('j M Y', strtotime($date));
-
-            if (!empty($sells_last_30_days[$date])) {
-                $values[] = $sells_last_30_days[$date];
-            } else {
-                $values[] = 0;
-            }
+    /**
+     * Returns the sells chart data (last 30 days and current financial year)
+     * for the dashboard. The charts are drawn client-side from this JSON.
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function getSellsChartData()
+    {
+        if (!request()->ajax() || !auth()->user()->can('dashboard.data')) {
+            return response()->json(['error' => 'Forbidden'], 403);
         }
 
-        $sells_chart_1 = Charts::create('bar', 'highcharts')
-                            ->title(' ')
-                            ->template("material")
-                            ->values($values)
-                            ->labels($labels)
-                            ->elementLabel(__('home.total_sells', ['currency' => $currency->code]));
+        $business_id = request()->session()->get('user.business_id');
+        $currency = Currency::where('id', request()->session()->get('business.currency_id'))->first();
+        $label = __('home.total_sells', ['currency' => $currency->code]);
 
-        //Chart for sells this financial year
+        $fy = $this->businessUtil->getCurrentFinancialYear($business_id);
+
+        //Sells for last 30 days
+        $sells_last_30_days = $this->transactionUtil->getSellsLast30Days($business_id);
+        $labels_30 = [];
+        $values_30 = [];
+        for ($i = 29; $i >= 0; $i--) {
+            $date = \Carbon::now()->subDays($i)->format('Y-m-d');
+            $labels_30[] = date('j M Y', strtotime($date));
+            $values_30[] = !empty($sells_last_30_days[$date]) ? (float) $sells_last_30_days[$date] : 0;
+        }
+
+        //Sells for current financial year, month-wise
         $sells_this_fy = $this->transactionUtil->getSellsCurrentFy($business_id, $fy['start'], $fy['end']);
-
-        $labels = [];
-        $values = [];
-
-        $months = [];
+        $labels_fy = [];
+        $values_fy = [];
         $date = strtotime($fy['start']);
-        $last   = date('m-Y', strtotime($fy['end']));
-
+        $last = date('m-Y', strtotime($fy['end']));
         do {
             $month_year = date('m-Y', $date);
-
-            $month_number = date('m', $date);
-
-            $labels[] = \Carbon::createFromFormat('m-Y', $month_year)
-                            ->format('M-Y');
+            $labels_fy[] = \Carbon::createFromFormat('m-Y', $month_year)->format('M-Y');
+            $values_fy[] = !empty($sells_this_fy[$month_year]) ? (float) $sells_this_fy[$month_year] : 0;
             $date = strtotime('+1 month', $date);
+        } while ($month_year != $last && count($labels_fy) < 24);
 
-            if (!empty($sells_this_fy[$month_year])) {
-                $values[] = $sells_this_fy[$month_year];
-            } else {
-                $values[] = 0;
-            }
-        } while ($month_year != $last);
-
-        $sells_chart_2 = Charts::create('bar', 'highcharts')
-                            ->title(__(' '))
-                            ->template("material")
-                            ->values($values)
-                            ->labels($labels)
-                            ->elementLabel(__(
-                                'home.total_sells',
-                                ['currency' => $currency->code]
-                            ));
-
-        return view('home.index', compact('date_filters', 'sells_chart_1', 'sells_chart_2'));
+        return response()->json([
+            'sells_chart_1' => ['label' => $label, 'labels' => $labels_30, 'values' => $values_30],
+            'sells_chart_2' => ['label' => $label, 'labels' => $labels_fy, 'values' => $values_fy],
+        ]);
     }
 
     /**
@@ -184,7 +169,8 @@ class HomeController extends Controller
             $total_stock_adjustment = $this->transactionUtil->getTotalStockAdjustment($business_id,$start_date,$end_date);
             
             $data['total_adjustment'] = !empty($total_stock_adjustment->total_adjustment) ? $total_stock_adjustment->total_adjustment : 0;
-            $data['total_transfer_shipping_charges'] = !empty($total_transfer_shipping_charges) ? $total_transfer_shipping_charges : 0;
+            // Not computed by this endpoint; kept at 0 so the net profit formula below stays valid
+            $data['total_transfer_shipping_charges'] = 0;
             $data['total_expense'] = !empty($total_expense) ? $total_expense : 0;
             $data['total_cost'] = !empty($cost_details) ? $cost_details : 0;
             $data['total_sell'] = !empty($sell_details['total_sell_inc_tax']) ? $sell_details['total_sell_inc_tax'] : 0;
@@ -237,6 +223,10 @@ class HomeController extends Controller
 
         if (empty($start) || empty($end)) {
             return response()->json(['error' => 'start and end are required'], 422);
+        }
+
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) {
+            return response()->json(['error' => 'start and end must be YYYY-MM-DD'], 422);
         }
 
         $business_id = request()->session()->get('user.business_id');
@@ -332,7 +322,9 @@ class HomeController extends Controller
             $query->whereIn('transactions.location_id', $permitted_locations);
         }
 
-        $query->whereBetween(DB::raw('date(transactions.transaction_date)'), [$start, $end]);
+        // Range on the raw column (not date(...)) so the transaction_date index can be used
+        $query->where('transactions.transaction_date', '>=', $start . ' 00:00:00')
+            ->where('transactions.transaction_date', '<', \Carbon::createFromFormat('Y-m-d', $end)->addDay()->format('Y-m-d') . ' 00:00:00');
     }
 
     /**

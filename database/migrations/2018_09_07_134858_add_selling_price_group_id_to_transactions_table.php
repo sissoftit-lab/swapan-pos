@@ -13,9 +13,11 @@ class AddSellingPriceGroupIdToTransactionsTable extends Migration
      */
     public function up()
     {
-        Schema::table('transactions', function (Blueprint $table) {
-            $table->integer('selling_price_group_id')->nullable()->after('created_by');
-        });
+        if (Schema::hasTable('transactions')) {
+            Schema::table('transactions', function (Blueprint $table) {
+                $table->integer('selling_price_group_id')->nullable()->after('created_by');
+            });
+        }
     }
 
     /**

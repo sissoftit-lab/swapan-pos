@@ -13,12 +13,14 @@ class CreateContactAdvancesTable extends Migration
      */
     public function up()
     {
-        Schema::create('contact_advances', function (Blueprint $table) {
-            $table->increments('id');
-            $table->decimal('balance',8,2);
-            $table->unsignedInteger('contact_id');
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('contact_advances')) {
+            Schema::create('contact_advances', function (Blueprint $table) {
+                $table->increments('id');
+                $table->decimal('balance',8,2);
+                $table->unsignedInteger('contact_id');
+                $table->timestamps();
+            });
+        }
     }
 
     /**

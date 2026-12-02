@@ -13,11 +13,13 @@ class AddModulesFieldsInInvoiceLayoutTable extends Migration
      */
     public function up()
     {
-        Schema::table('invoice_layouts', function (Blueprint $table) {
-            $table->text('module_info')
-                ->after('footer_text')
-                ->nullable();
-        });
+        if (Schema::hasTable('invoice_layouts')) {
+            Schema::table('invoice_layouts', function (Blueprint $table) {
+                $table->text('module_info')
+                    ->after('footer_text')
+                    ->nullable();
+            });
+        }
     }
 
     /**

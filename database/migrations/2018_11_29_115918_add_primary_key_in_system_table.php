@@ -13,10 +13,12 @@ class AddPrimaryKeyInSystemTable extends Migration
      */
     public function up()
     {
-        Schema::table('system', function (Blueprint $table) {
+        if (Schema::hasTable('system')) {
+            Schema::table('system', function (Blueprint $table) {
 
-            $table->increments('id')->first();
-        });
+                $table->increments('id')->first();
+            });
+        }
     }
 
     /**

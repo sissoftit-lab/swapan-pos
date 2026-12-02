@@ -13,9 +13,11 @@ class AddLocationIdColumnToBusinessLocationTable extends Migration
      */
     public function up()
     {
-        Schema::table('business_locations', function (Blueprint $table) {
-            $table->string('location_id')->nullable()->after('business_id');
-        });
+        if (Schema::hasTable('business_locations')) {
+            Schema::table('business_locations', function (Blueprint $table) {
+                $table->string('location_id')->nullable()->after('business_id');
+            });
+        }
     }
 
     /**

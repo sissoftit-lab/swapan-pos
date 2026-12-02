@@ -13,9 +13,11 @@ class AddLotNoLineIdToStockAdjustmentLinesTable extends Migration
      */
     public function up()
     {
-        Schema::table('stock_adjustment_lines', function (Blueprint $table) {
-            $table->integer('lot_no_line_id')->nullable()->after('removed_purchase_line');
-        });
+        if (Schema::hasTable('stock_adjustment_lines')) {
+            Schema::table('stock_adjustment_lines', function (Blueprint $table) {
+                $table->integer('lot_no_line_id')->nullable()->after('removed_purchase_line');
+            });
+        }
     }
 
     /**

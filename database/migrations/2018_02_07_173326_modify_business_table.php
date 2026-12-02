@@ -13,13 +13,15 @@ class ModifyBusinessTable extends Migration
      */
     public function up()
     {
-        Schema::table('business', function (Blueprint $table) {
-            $table->boolean('purchase_in_diff_currency')->default(0)->after('enable_tooltip')->comment("Allow purchase to be in different currency then the business currency");
+        if (Schema::hasTable('business')) {
+            Schema::table('business', function (Blueprint $table) {
+                $table->boolean('purchase_in_diff_currency')->default(0)->after('enable_tooltip')->comment("Allow purchase to be in different currency then the business currency");
 
-            $table->integer('purchase_currency_id')->unsigned()->nullable()->references('id')->on('currencies')->after('purchase_in_diff_currency');
+                $table->integer('purchase_currency_id')->unsigned()->nullable()->references('id')->on('currencies')->after('purchase_in_diff_currency');
 
-            $table->decimal('p_exchange_rate', 5, 3)->default(1)->after('purchase_currency_id')->comment("1 Purchase currency = ? Base Currency");
-        });
+                $table->decimal('p_exchange_rate', 5, 3)->default(1)->after('purchase_currency_id')->comment("1 Purchase currency = ? Base Currency");
+            });
+        }
     }
 
     /**

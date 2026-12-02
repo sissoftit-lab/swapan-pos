@@ -13,9 +13,11 @@ class AddEnableProductExpiryColumnToBusinessTable extends Migration
      */
     public function up()
     {
-        Schema::table('business', function (Blueprint $table) {
-            $table->boolean('enable_product_expiry')->default(0)->after('sku_prefix');
-        });
+        if (Schema::hasTable('business')) {
+            Schema::table('business', function (Blueprint $table) {
+                $table->boolean('enable_product_expiry')->default(0)->after('sku_prefix');
+            });
+        }
     }
 
     /**

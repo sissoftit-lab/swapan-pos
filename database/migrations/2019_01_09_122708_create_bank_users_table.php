@@ -13,12 +13,14 @@ class CreateBankUsersTable extends Migration
      */
     public function up()
     {
-        Schema::create('bank_users', function (Blueprint $table) {
-            $table->increments('id');
-            $table->string('name');
-            $table->string('balance');
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('bank_users')) {
+            Schema::create('bank_users', function (Blueprint $table) {
+                $table->increments('id');
+                $table->string('name');
+                $table->string('balance');
+                $table->timestamps();
+            });
+        }
     }
 
     /**

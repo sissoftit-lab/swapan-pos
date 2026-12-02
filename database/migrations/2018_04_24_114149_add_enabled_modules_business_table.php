@@ -13,11 +13,13 @@ class AddEnabledModulesBusinessTable extends Migration
      */
     public function up()
     {
-        Schema::table('business', function (Blueprint $table) {
-            $table->text('enabled_modules')
-                ->after('currency_symbol_placement')
-                ->nullable();
-        });
+        if (Schema::hasTable('business')) {
+            Schema::table('business', function (Blueprint $table) {
+                $table->text('enabled_modules')
+                    ->after('currency_symbol_placement')
+                    ->nullable();
+            });
+        }
     }
 
     /**

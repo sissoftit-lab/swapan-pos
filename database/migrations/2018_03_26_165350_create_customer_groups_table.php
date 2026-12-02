@@ -13,15 +13,17 @@ class CreateCustomerGroupsTable extends Migration
      */
     public function up()
     {
-        Schema::create('customer_groups', function (Blueprint $table) {
-            $table->increments('id');
-            $table->integer('business_id')->unsigned();
-            $table->foreign('business_id')->references('id')->on('business')->onDelete('cascade');
-            $table->string('name');
-            $table->float('amount', 5, 2);
-            $table->integer('created_by')->unsigned();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('customer_groups')) {
+            Schema::create('customer_groups', function (Blueprint $table) {
+                $table->increments('id');
+                $table->integer('business_id')->unsigned();
+                $table->foreign('business_id')->references('id')->on('business')->onDelete('cascade');
+                $table->string('name');
+                $table->float('amount', 5, 2);
+                $table->integer('created_by')->unsigned();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

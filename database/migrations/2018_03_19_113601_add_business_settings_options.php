@@ -13,14 +13,16 @@ class AddBusinessSettingsOptions extends Migration
      */
     public function up()
     {
-        Schema::table('business', function (Blueprint $table) {
-            $table->boolean('enable_brand')->default(true)->after('keyboard_shortcuts');
-            $table->boolean('enable_category')->default(true)->after('enable_brand');
-            $table->boolean('enable_sub_category')->default(true)->after('enable_category');
-            $table->boolean('enable_price_tax')->default(true)->after('enable_sub_category');
-            $table->boolean('enable_purchase_status')->nullable()->default(true)->after('enable_price_tax');
-            $table->integer('default_unit')->nullable()->after('enable_purchase_status');
-        });
+        if (Schema::hasTable('business')) {
+            Schema::table('business', function (Blueprint $table) {
+                $table->boolean('enable_brand')->default(true)->after('keyboard_shortcuts');
+                $table->boolean('enable_category')->default(true)->after('enable_brand');
+                $table->boolean('enable_sub_category')->default(true)->after('enable_category');
+                $table->boolean('enable_price_tax')->default(true)->after('enable_sub_category');
+                $table->boolean('enable_purchase_status')->nullable()->default(true)->after('enable_price_tax');
+                $table->integer('default_unit')->nullable()->after('enable_purchase_status');
+            });
+        }
     }
 
     /**

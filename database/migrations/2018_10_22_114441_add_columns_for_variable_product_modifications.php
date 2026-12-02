@@ -13,13 +13,17 @@ class AddColumnsForVariableProductModifications extends Migration
      */
     public function up()
     {
-        Schema::table('product_variations', function (Blueprint $table) {
-            $table->integer('variation_template_id')->nullable()->after('id');
-        });
+        if (Schema::hasTable('product_variations')) {
+            Schema::table('product_variations', function (Blueprint $table) {
+                $table->integer('variation_template_id')->nullable()->after('id');
+            });
+        }
         
-        Schema::table('variations', function (Blueprint $table) {
-            $table->integer('variation_value_id')->nullable()->after('product_variation_id');
-        });
+        if (Schema::hasTable('variations')) {
+            Schema::table('variations', function (Blueprint $table) {
+                $table->integer('variation_value_id')->nullable()->after('product_variation_id');
+            });
+        }
     }
 
     /**

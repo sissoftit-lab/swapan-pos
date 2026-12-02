@@ -2770,48 +2770,30 @@ class TransactionUtil extends Util
                     ->where('purchase.business_id', $business_id);
 
                     
-        $query3 = BankTransactions::where('business_id', $business_id)
-        ->where('type', 'minus')
-        ->select(
-            'balance'
-        );
-$query2 = BankTransactions::where('business_id', $business_id)
-->where('type', 'add')
-->select(
-'balance'
-);
+        // Internal bank balance: total "add" minus total "minus", in one query
+        $bank = BankTransactions::where('business_id', $business_id)
+            ->selectRaw(
+                "COALESCE(SUM(CASE WHEN type = 'add' THEN balance ELSE 0 END), 0) -
+                 COALESCE(SUM(CASE WHEN type = 'minus' THEN balance ELSE 0 END), 0) as internal_balance"
+            )
+            ->first();
+        $totalInternalbalance = $bank->internal_balance;
 
-
-$totalInternalExpense = $query3->sum('balance');
-$totalInternalReceived = $query2->sum('balance');
-$totalInternalbalance = $totalInternalReceived - $totalInternalExpense;
-
-        //If opening
+        // Sargable date filters (no date() wrapper) so the transaction_date index is used
+        $next_day = \Carbon::createFromFormat('Y-m-d', $date)->addDay()->format('Y-m-d');
         if ($is_opening) {
-            $next_day = \Carbon::createFromFormat('Y-m-d', $date)->addDay()->format('Y-m-d');
-            
-            $query->where(function ($query) use ($date, $next_day) {
-                $query->whereRaw("date(transaction_date) <= '$date'")
-                    ->orWhereRaw("date(transaction_date) = '$next_day' AND type='opening_stock' ");
+            $next_next_day = \Carbon::createFromFormat('Y-m-d', $next_day)->addDay()->format('Y-m-d');
+            $query->where(function ($query) use ($next_day, $next_next_day) {
+                $query->where('purchase.transaction_date', '<', $next_day)
+                    ->orWhere(function ($q) use ($next_day, $next_next_day) {
+                        $q->where('purchase.transaction_date', '>=', $next_day)
+                            ->where('purchase.transaction_date', '<', $next_next_day)
+                            ->where('purchase.type', 'opening_stock');
+                    });
             });
         } else {
-            $query->whereRaw("date(transaction_date) <= '$date'");
+            $query->where('purchase.transaction_date', '<', $next_day);
         }
-                    
-        $query->select(
-            DB::raw("SUM(
-                            (purchase_lines.quantity -
-                            (SELECT COALESCE(SUM(tspl.quantity - tspl.qty_returned), 0) FROM 
-                            transaction_sell_lines_purchase_lines AS tspl
-                            JOIN transaction_sell_lines as tsl ON 
-                            tspl.sell_line_id=tsl.id 
-                            JOIN transactions as sale ON 
-                            tsl.transaction_id=sale.id 
-                            WHERE tspl.purchase_line_id = purchase_lines.id AND 
-                            date(sale.transaction_date) <= '$date') ) * (purchase_lines.purchase_price + 
-                            COALESCE(purchase_lines.item_tax, 0))
-                        ) as stock")
-        );
 
         //Check for permitted locations of a user
         $permitted_locations = auth()->user()->permitted_locations();
@@ -2823,8 +2805,23 @@ $totalInternalbalance = $totalInternalReceived - $totalInternalExpense;
             $query->where('purchase.location_id', $location_id);
         }
 
-        $details = $query->first();
-        $aa = $details->stock;
+        // Stock = value of all purchased qty - value of qty sold up to $date.
+        // Two flat aggregates instead of a grouped derived table over every sell line.
+        $unit_cost = '(purchase_lines.purchase_price + COALESCE(purchase_lines.item_tax, 0))';
+
+        $purchased = (clone $query)
+            ->selectRaw("COALESCE(SUM(purchase_lines.quantity * $unit_cost), 0) as v")
+            ->first();
+
+        $sold = (clone $query)
+            ->join('transaction_sell_lines_purchase_lines as tspl', 'tspl.purchase_line_id', '=', 'purchase_lines.id')
+            ->join('transaction_sell_lines as tsl', 'tspl.sell_line_id', '=', 'tsl.id')
+            ->join('transactions as sale', 'tsl.transaction_id', '=', 'sale.id')
+            ->where('sale.transaction_date', '<', $next_day)
+            ->selectRaw("COALESCE(SUM((tspl.quantity - tspl.qty_returned) * $unit_cost), 0) as v")
+            ->first();
+
+        $aa = $purchased->v - $sold->v;
         return $aa + $totalInternalbalance;
     }
 

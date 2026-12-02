@@ -13,9 +13,11 @@ class AddAccountIdColumnToTransactionPaymentsTable extends Migration
      */
     public function up()
     {
-        Schema::table('transaction_payments', function (Blueprint $table) {
-            $table->integer('account_id')->nullable()->after('payment_ref_no');
-        });
+        if (Schema::hasTable('transaction_payments')) {
+            Schema::table('transaction_payments', function (Blueprint $table) {
+                $table->integer('account_id')->nullable()->after('payment_ref_no');
+            });
+        }
     }
 
     /**

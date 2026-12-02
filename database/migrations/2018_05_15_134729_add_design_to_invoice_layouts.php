@@ -13,9 +13,11 @@ class AddDesignToInvoiceLayouts extends Migration
      */
     public function up()
     {
-        Schema::table('invoice_layouts', function (Blueprint $table) {
-            $table->enum('design', ['classic', 'elegant'])->after('business_id')->default('classic');
-        });
+        if (Schema::hasTable('invoice_layouts')) {
+            Schema::table('invoice_layouts', function (Blueprint $table) {
+                $table->enum('design', ['classic', 'elegant'])->after('business_id')->default('classic');
+            });
+        }
     }
 
     /**

@@ -13,9 +13,11 @@ class AddItemAdditionMethodToBusinessTable extends Migration
      */
     public function up()
     {
-        Schema::table('business', function (Blueprint $table) {
-            $table->boolean('item_addition_method')->default(1)->after('sales_cmsn_agnt');
-        });
+        if (Schema::hasTable('business')) {
+            Schema::table('business', function (Blueprint $table) {
+                $table->boolean('item_addition_method')->default(1)->after('sales_cmsn_agnt');
+            });
+        }
     }
 
     /**

@@ -13,9 +13,11 @@ class AddReturnQuantityColumnToTransactionSellLinesTable extends Migration
      */
     public function up()
     {
-        Schema::table('transaction_sell_lines', function (Blueprint $table) {
-            $table->decimal('quantity_returned', 20, 4)->default(0)->after('quantity');
-        });
+        if (Schema::hasTable('transaction_sell_lines')) {
+            Schema::table('transaction_sell_lines', function (Blueprint $table) {
+                $table->decimal('quantity_returned', 20, 4)->default(0)->after('quantity');
+            });
+        }
     }
 
     /**

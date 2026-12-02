@@ -13,9 +13,11 @@ class AddRefNoPrefixesColumnToBusinessTable extends Migration
      */
     public function up()
     {
-        Schema::table('business', function (Blueprint $table) {
-            $table->text('ref_no_prefixes')->nullable()->after('time_format');
-        });
+        if (Schema::hasTable('business')) {
+            Schema::table('business', function (Blueprint $table) {
+                $table->text('ref_no_prefixes')->nullable()->after('time_format');
+            });
+        }
     }
 
     /**

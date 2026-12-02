@@ -1026,22 +1026,22 @@ class ReportController extends Controller
             if ($permitted_locations != 'all') {
                 $query->whereIn('vld.location_id', $permitted_locations);
 
-                $locations_imploded = implode(', ', $permitted_locations);
-                $location_filter .= "AND transactions.location_id IN ($locations_imploded) ";
+                $locations_imploded = implode(', ', array_map('intval', $permitted_locations));
+                $location_filter .= " AND transactions.location_id IN ($locations_imploded)";
             }
 
             if (!empty($request->input('location_id'))) {
-                $location_id = $request->input('location_id');
+                $location_id = (int) $request->input('location_id');
 
                 $query->where('vld.location_id', $location_id);
 
-                $location_filter .= "AND transactions.location_id=$location_id";
+                $location_filter .= " AND transactions.location_id = $location_id";
             }
 
             if (!empty($request->input('category_id'))) {
                 $query->where('products.category_id', $request->input('category_id'));
             }
-            $supplier_id = $request->get('supplier_id', null);
+            $supplier_id = (int) $request->get('supplier_id', 0);
             if (!empty($supplier_id)) {
                 $location_filter .= " AND transactions.contact_id = $supplier_id";
             }
@@ -1056,35 +1056,49 @@ class ReportController extends Controller
                 $query->where('products.unit_id', $request->input('unit_id'));
             }
 
+            // Each movement type is aggregated once per product (one pass over the
+            // transaction lines each) and joined back, instead of running a correlated
+            // subquery per product row. The DataTables count query reuses the same joins.
+            $tx_scope = "transactions.business_id = " . (int) $business_id . $location_filter;
+
+            $total_transfer_sql = "SELECT TSL.product_id, SUM(TSL.quantity) AS total_transfer
+                        FROM transactions
+                        INNER JOIN transaction_sell_lines AS TSL ON TSL.transaction_id = transactions.id
+                        WHERE transactions.type = 'sell_transfer' AND $tx_scope
+                        GROUP BY TSL.product_id";
+
+            $total_adjustment_sql = "SELECT SAL.product_id, SUM(SAL.quantity) AS total_adjustment
+                        FROM transactions
+                        INNER JOIN stock_adjustment_lines AS SAL ON SAL.transaction_id = transactions.id
+                        WHERE transactions.type = 'stock_adjustment' AND $tx_scope
+                        GROUP BY SAL.product_id";
+
+            $total_sold_sql = "SELECT TSL.product_id, SUM(TSL.quantity - TSL.quantity_returned) AS total_sold
+                        FROM transactions
+                        INNER JOIN transaction_sell_lines AS TSL ON TSL.transaction_id = transactions.id
+                        WHERE transactions.type = 'sell' AND transactions.status = 'final' AND $tx_scope
+                        GROUP BY TSL.product_id";
+
+            $total_stock_sql = "SELECT TPL.product_id, SUM(TPL.quantity) AS total_stock
+                        FROM transactions
+                        INNER JOIN purchase_lines AS TPL ON TPL.transaction_id = transactions.id
+                        WHERE transactions.type IN ('purchase', 'purchase_transfer') AND $tx_scope
+                        GROUP BY TPL.product_id";
+
+            $query->leftJoin(DB::raw("($total_transfer_sql) AS agg_transfer"), 'agg_transfer.product_id', '=', 'products.id')
+                  ->leftJoin(DB::raw("($total_adjustment_sql) AS agg_adjustment"), 'agg_adjustment.product_id', '=', 'products.id')
+                  ->leftJoin(DB::raw("($total_sold_sql) AS agg_sold"), 'agg_sold.product_id', '=', 'products.id')
+                  ->leftJoin(DB::raw("($total_stock_sql) AS agg_stock"), 'agg_stock.product_id', '=', 'products.id');
+
             $products = $query->select(
-                // DB::raw("(SELECT SUM(quantity) FROM transaction_sell_lines LEFT JOIN transactions ON transaction_sell_lines.transaction_id=transactions.id WHERE transactions.status='final' $location_filter AND transaction_sell_lines.product_id=products.id) as total_sold"),
+                DB::raw("MAX(agg_transfer.total_transfer) as total_transfer"),
+                DB::raw("MAX(agg_adjustment.total_adjustment) as total_adjustment"),
+                DB::raw("MAX(agg_sold.total_sold) as total_sold"),
+                DB::raw("MAX(agg_stock.total_stock) as total_stock"),
 
-
-                DB::raw("(SELECT SUM(IF(transactions.type='sell_transfer', (TSL.quantity),0)) FROM transactions
-                        LEFT JOIN transaction_sell_lines AS TSL ON transactions.id=TSL.transaction_id
-                        WHERE  (transactions.type='sell_transfer') $location_filter  AND (products.id=TSL.product_id)) as total_transfer"),
-                        
-                DB::raw("(SELECT SUM(IF(transactions.type='stock_adjustment', (SAL.quantity),0)) FROM transactions
-                        LEFT JOIN stock_adjustment_lines AS SAL ON transactions.id=SAL.transaction_id
-                        WHERE  (transactions.type='stock_adjustment') $location_filter  AND (products.id=SAL.product_id)) as total_adjustment"),
-                        
-                
-                DB::raw("(SELECT SUM(IF(transactions.type='sell' and transactions.status='final', (TSL.quantity - TSL.quantity_returned),0)) FROM transactions
-                        LEFT JOIN transaction_sell_lines AS TSL ON transactions.id=TSL.transaction_id
-                        WHERE  (transactions.type='sell') $location_filter  AND (products.id=TSL.product_id)) as total_sold"),
-                        
-                        
-                        
                 DB::raw("SUM(vld.qty_available) as stock"),
                 DB::raw("SUM(vld.qty_available * V.default_purchase_price) as mrp_price"),
-                        
-                
-                DB::raw("(SELECT SUM(IF(transactions.type='purchase' or transactions.type='purchase_transfer', (TPL.quantity),0)) FROM transactions
-                        LEFT JOIN purchase_lines AS TPL ON transactions.id=TPL.transaction_id
-                        
-                        WHERE  (transactions.type='purchase' or transactions.type='purchase_transfer') $location_filter 
-                        AND (products.id=TPL.product_id)) as total_stock"),
-                        
+
                 'sku',
                 'products.name',
                 'products.type',

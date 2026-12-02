@@ -13,12 +13,14 @@ class AddCustomFieldsToProductsTable extends Migration
      */
     public function up()
     {
-        Schema::table('products', function (Blueprint $table) {
-            $table->string('product_custom_field1')->nullable()->after('weight');
-            $table->string('product_custom_field2')->nullable()->after('product_custom_field1');
-            $table->string('product_custom_field3')->nullable()->after('product_custom_field2');
-            $table->string('product_custom_field4')->nullable()->after('product_custom_field3');
-        });
+        if (Schema::hasTable('products')) {
+            Schema::table('products', function (Blueprint $table) {
+                $table->string('product_custom_field1')->nullable()->after('weight');
+                $table->string('product_custom_field2')->nullable()->after('product_custom_field1');
+                $table->string('product_custom_field3')->nullable()->after('product_custom_field2');
+                $table->string('product_custom_field4')->nullable()->after('product_custom_field3');
+            });
+        }
     }
 
     /**

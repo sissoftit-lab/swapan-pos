@@ -13,17 +13,19 @@ class CreateResTablesTable extends Migration
      */
     public function up()
     {
-        Schema::create('res_tables', function (Blueprint $table) {
-            $table->increments('id');
-            $table->integer('business_id')->unsigned();
-            $table->foreign('business_id')->references('id')->on('business')->onDelete('cascade');
-            $table->integer('location_id')->unsigned();
-            $table->string('name');
-            $table->text('description')->nullable();
-            $table->integer('created_by')->unsigned();
-            $table->softDeletes();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('res_tables')) {
+            Schema::create('res_tables', function (Blueprint $table) {
+                $table->increments('id');
+                $table->integer('business_id')->unsigned();
+                $table->foreign('business_id')->references('id')->on('business')->onDelete('cascade');
+                $table->integer('location_id')->unsigned();
+                $table->string('name');
+                $table->text('description')->nullable();
+                $table->integer('created_by')->unsigned();
+                $table->softDeletes();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

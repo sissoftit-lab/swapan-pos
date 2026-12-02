@@ -13,23 +13,25 @@ class CreatePrintersTable extends Migration
      */
     public function up()
     {
-        Schema::create('printers', function (Blueprint $table) {
-            $table->increments('id');
+        if (! Schema::hasTable('printers')) {
+            Schema::create('printers', function (Blueprint $table) {
+                $table->increments('id');
 
-            $table->integer('business_id')->unsigned();
-            $table->foreign('business_id')->references('id')->on('business')->onDelete('cascade');
+                $table->integer('business_id')->unsigned();
+                $table->foreign('business_id')->references('id')->on('business')->onDelete('cascade');
 
-            $table->string('name', 256);
-            $table->enum('connection_type', ['network', 'windows', 'linux']);
-            $table->enum('capability_profile', ['default', 'simple', 'SP2000', 'TEP-200M', 'P822D'])->default('default');
-            $table->string('char_per_line')->nullable();
-            $table->string('ip_address')->nullable();
-            $table->string('port')->nullable();
-            $table->string('path')->nullable();
+                $table->string('name', 256);
+                $table->enum('connection_type', ['network', 'windows', 'linux']);
+                $table->enum('capability_profile', ['default', 'simple', 'SP2000', 'TEP-200M', 'P822D'])->default('default');
+                $table->string('char_per_line')->nullable();
+                $table->string('ip_address')->nullable();
+                $table->string('port')->nullable();
+                $table->string('path')->nullable();
 
-            $table->integer('created_by')->unsigned();
-            $table->timestamps();
-        });
+                $table->integer('created_by')->unsigned();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

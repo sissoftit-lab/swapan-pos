@@ -13,12 +13,14 @@ class CreateSaleEditDeleteHistoriesTable extends Migration
      */
     public function up()
     {
-        Schema::create('sale_edit_delete_histories', function (Blueprint $table) {
-            $table->increments('id');
-            $table->string('action_type',50)->nullable();
-            $table->integer('action_by')->nullable();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('sale_edit_delete_histories')) {
+            Schema::create('sale_edit_delete_histories', function (Blueprint $table) {
+                $table->increments('id');
+                $table->string('action_type',50)->nullable();
+                $table->integer('action_by')->nullable();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

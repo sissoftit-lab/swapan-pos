@@ -20,27 +20,31 @@ class StockAdjustmentMoveToTransactionTable extends Migration
 
         DB::statement("DROP TABLE IF EXISTS stock_adjustment_lines");
 
-        Schema::create('stock_adjustment_lines', function (Blueprint $table) {
-            $table->increments('id');
-            $table->integer('transaction_id')->unsigned();
-            $table->foreign('transaction_id')->references('id')->on('transactions')->onDelete('cascade');
-            $table->integer('product_id')->unsigned();
-            $table->foreign('product_id')->references('id')->on('products')->onDelete('cascade');
-            $table->integer('variation_id')->unsigned();
-            $table->foreign('variation_id')->references('id')->on('variations')
-            ->onDelete('cascade');
-            $table->decimal('quantity', 8, 2);
-            $table->decimal('unit_price', 20, 2)->comment("Last purchase unit price")->nullable();
-            $table->timestamps();
+        if (! Schema::hasTable('stock_adjustment_lines')) {
+            Schema::create('stock_adjustment_lines', function (Blueprint $table) {
+                $table->increments('id');
+                $table->integer('transaction_id')->unsigned();
+                $table->foreign('transaction_id')->references('id')->on('transactions')->onDelete('cascade');
+                $table->integer('product_id')->unsigned();
+                $table->foreign('product_id')->references('id')->on('products')->onDelete('cascade');
+                $table->integer('variation_id')->unsigned();
+                $table->foreign('variation_id')->references('id')->on('variations')
+                ->onDelete('cascade');
+                $table->decimal('quantity', 8, 2);
+                $table->decimal('unit_price', 20, 2)->comment("Last purchase unit price")->nullable();
+                $table->timestamps();
 
-            //Indexing
-            $table->index('transaction_id');
-        });
+                //Indexing
+                $table->index('transaction_id');
+            });
+        }
 
-        Schema::table('transactions', function (Blueprint $table) {
-            $table->enum('adjustment_type', ['normal', 'abnormal'])->nullable()->after('payment_status');
-            $table->decimal('total_amount_recovered', 20, 2)->comment("Used for stock adjustment.")->nullable()->after('exchange_rate');
-        });
+        if (Schema::hasTable('transactions')) {
+            Schema::table('transactions', function (Blueprint $table) {
+                $table->enum('adjustment_type', ['normal', 'abnormal'])->nullable()->after('payment_status');
+                $table->decimal('total_amount_recovered', 20, 2)->comment("Used for stock adjustment.")->nullable()->after('exchange_rate');
+            });
+        }
 
         //Create & Rename stock_adjustment table.
         DB::statement("CREATE TABLE IF NOT EXISTS `stock_adjustments` (`id` int(11) DEFAULT NULL) ");

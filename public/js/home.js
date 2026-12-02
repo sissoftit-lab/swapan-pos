@@ -141,3 +141,120 @@ function update_statistics( start, end ){
 		}
 	});
 }
+
+/* ---------------------------------------------------------------
+ * Dashboard sells charts: data comes from /home/sells-chart-data
+ * and bars are drawn as inline SVG (no chart library needed).
+ * --------------------------------------------------------------- */
+var sells_chart_data = null;
+var sells_chart_resize_timer = null;
+
+$(function () {
+	loadSellsCharts();
+
+	$(window).on('resize', function () {
+		clearTimeout(sells_chart_resize_timer);
+		sells_chart_resize_timer = setTimeout(function () {
+			if (sells_chart_data) {
+				drawSellsChart('sells_chart_1', sells_chart_data.sells_chart_1);
+				drawSellsChart('sells_chart_2', sells_chart_data.sells_chart_2);
+			}
+		}, 200);
+	});
+});
+
+function loadSellsCharts() {
+	$.ajax({
+		method: 'GET',
+		url: '/home/sells-chart-data',
+		dataType: 'json',
+		success: function (data) {
+			sells_chart_data = data;
+			drawSellsChart('sells_chart_1', data.sells_chart_1);
+			drawSellsChart('sells_chart_2', data.sells_chart_2);
+		},
+		error: function () {
+			$('#sells_chart_1, #sells_chart_2').html('<p class="text-muted text-center">Unable to load chart.</p>');
+		}
+	});
+}
+
+function svgNode(name, attrs) {
+	var node = document.createElementNS('http://www.w3.org/2000/svg', name);
+	Object.keys(attrs || {}).forEach(function (key) {
+		node.setAttribute(key, attrs[key]);
+	});
+	return node;
+}
+
+function drawSellsChart(container_id, chart) {
+	var el = document.getElementById(container_id);
+	if (!el || !chart) {
+		return;
+	}
+
+	var width = el.clientWidth || 600;
+	var height = 300;
+	var pad = { top: 15, right: 15, bottom: 70, left: 75 };
+	var plot_w = width - pad.left - pad.right;
+	var plot_h = height - pad.top - pad.bottom;
+	var values = chart.values || [];
+	var labels = chart.labels || [];
+	var max = Math.max.apply(null, values.concat([0]));
+	if (max <= 0) {
+		max = 1;
+	}
+	var slot = plot_w / Math.max(values.length, 1);
+	var bar_w = Math.max(2, slot * 0.7);
+	var svg = svgNode('svg', { width: width, height: height, viewBox: '0 0 ' + width + ' ' + height });
+
+	// Horizontal grid lines and y-axis labels (5 steps)
+	for (var i = 0; i <= 4; i++) {
+		var y = pad.top + plot_h - (plot_h * i / 4);
+		var grid_value = max * i / 4;
+		svg.appendChild(svgNode('line', { x1: pad.left, x2: width - pad.right, y1: y, y2: y, stroke: '#e5e5e5' }));
+		var tick = svgNode('text', { x: pad.left - 8, y: y + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#666' });
+		tick.textContent = __currency_trans_from_en(grid_value, false);
+		svg.appendChild(tick);
+	}
+
+	// Bars with a native tooltip per bar
+	values.forEach(function (value, index) {
+		var bar_h = plot_h * (value / max);
+		var x = pad.left + index * slot + (slot - bar_w) / 2;
+		var bar = svgNode('rect', {
+			x: x,
+			y: pad.top + plot_h - bar_h,
+			width: bar_w,
+			height: Math.max(bar_h, 0),
+			fill: '#3c8dbc'
+		});
+		var title = svgNode('title', {});
+		title.textContent = (labels[index] || '') + ': ' + (chart.label || '') + ' ' + __currency_trans_from_en(value, false);
+		bar.appendChild(title);
+		svg.appendChild(bar);
+	});
+
+	// X-axis labels, thinned out so they do not overlap
+	var step = Math.ceil(values.length / 10) || 1;
+	labels.forEach(function (label, index) {
+		if (index % step !== 0) {
+			return;
+		}
+		var x = pad.left + index * slot + slot / 2;
+		var y = pad.top + plot_h + 14;
+		var text = svgNode('text', {
+			x: x,
+			y: y,
+			'text-anchor': 'end',
+			'font-size': 11,
+			fill: '#666',
+			transform: 'rotate(-35 ' + x + ' ' + y + ')'
+		});
+		text.textContent = label;
+		svg.appendChild(text);
+	});
+
+	el.innerHTML = '';
+	el.appendChild(svg);
+}

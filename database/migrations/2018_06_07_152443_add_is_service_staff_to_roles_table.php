@@ -13,9 +13,11 @@ class AddIsServiceStaffToRolesTable extends Migration
      */
     public function up()
     {
-        Schema::table('roles', function (Blueprint $table) {
-            $table->boolean('is_service_staff')->default(0)->after('is_default');
-        });
+        if (Schema::hasTable('roles')) {
+            Schema::table('roles', function (Blueprint $table) {
+                $table->boolean('is_service_staff')->default(0)->after('is_default');
+            });
+        }
     }
 
     /**

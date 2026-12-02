@@ -13,10 +13,12 @@ class AddShowExpiryAndShowLotColumsToInvoiceLayoutsTable extends Migration
      */
     public function up()
     {
-        Schema::table('invoice_layouts', function (Blueprint $table) {
-            $table->boolean('show_expiry')->default(0)->after('show_cat_code');
-            $table->boolean('show_lot')->default(0)->after('show_expiry');
-        });
+        if (Schema::hasTable('invoice_layouts')) {
+            Schema::table('invoice_layouts', function (Blueprint $table) {
+                $table->boolean('show_expiry')->default(0)->after('show_cat_code');
+                $table->boolean('show_lot')->default(0)->after('show_expiry');
+            });
+        }
     }
 
     /**

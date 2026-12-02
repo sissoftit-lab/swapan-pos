@@ -13,15 +13,19 @@ class AddRowsPositionsForProducts extends Migration
      */
     public function up()
     {
-        Schema::table('business', function (Blueprint $table) {
-            $table->boolean('enable_row')->after('enable_racks')->default(false);
-            $table->boolean('enable_position')->after('enable_row')->default(false);
-        });
+        if (Schema::hasTable('business')) {
+            Schema::table('business', function (Blueprint $table) {
+                $table->boolean('enable_row')->after('enable_racks')->default(false);
+                $table->boolean('enable_position')->after('enable_row')->default(false);
+            });
+        }
 
-        Schema::table('product_racks', function (Blueprint $table) {
-            $table->string('row')->after('rack')->nullable();
-            $table->string('position')->after('row')->nullable();
-        });
+        if (Schema::hasTable('product_racks')) {
+            Schema::table('product_racks', function (Blueprint $table) {
+                $table->string('row')->after('rack')->nullable();
+                $table->string('position')->after('row')->nullable();
+            });
+        }
     }
 
     /**

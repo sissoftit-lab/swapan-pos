@@ -13,11 +13,13 @@ class InvoiceLayoutFieldsForSellReturn extends Migration
      */
     public function up()
     {
-        Schema::table('invoice_layouts', function (Blueprint $table) {
-            $table->string('cn_heading')->after('design')->nullable()->comment("cn = credit note");
-            $table->string('cn_no_label')->after('cn_heading')->nullable();
-            $table->string('cn_amount_label')->after('cn_no_label')->nullable();
-        });
+        if (Schema::hasTable('invoice_layouts')) {
+            Schema::table('invoice_layouts', function (Blueprint $table) {
+                $table->string('cn_heading')->after('design')->nullable()->comment("cn = credit note");
+                $table->string('cn_no_label')->after('cn_heading')->nullable();
+                $table->string('cn_amount_label')->after('cn_no_label')->nullable();
+            });
+        }
     }
 
     /**

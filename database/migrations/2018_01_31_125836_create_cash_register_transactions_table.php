@@ -13,18 +13,20 @@ class CreateCashRegisterTransactionsTable extends Migration
      */
     public function up()
     {
-        Schema::create('cash_register_transactions', function (Blueprint $table) {
-            $table->increments('id');
-            $table->integer('cash_register_id')->unsigned();
-            $table->foreign('cash_register_id')->references('id')->on('cash_registers')
-                    ->onDelete('cascade');
-            $table->decimal('amount', 8, 2)->default(0);
-            $table->enum('pay_method', ['cash', 'card', 'cheque', 'bank_transfer', 'other']);
-            $table->enum('type', ['debit', 'credit']);
-            $table->enum('transaction_type', ['initial', 'sell', 'transfer', 'refund']);
-            $table->integer('transaction_id')->nullable();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('cash_register_transactions')) {
+            Schema::create('cash_register_transactions', function (Blueprint $table) {
+                $table->increments('id');
+                $table->integer('cash_register_id')->unsigned();
+                $table->foreign('cash_register_id')->references('id')->on('cash_registers')
+                        ->onDelete('cascade');
+                $table->decimal('amount', 8, 2)->default(0);
+                $table->enum('pay_method', ['cash', 'card', 'cheque', 'bank_transfer', 'other']);
+                $table->enum('type', ['debit', 'credit']);
+                $table->enum('transaction_type', ['initial', 'sell', 'transfer', 'refund']);
+                $table->integer('transaction_id')->nullable();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

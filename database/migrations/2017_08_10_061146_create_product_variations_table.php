@@ -13,18 +13,20 @@ class CreateProductVariationsTable extends Migration
      */
     public function up()
     {
-        Schema::create('product_variations', function (Blueprint $table) {
-            $table->increments('id');
-            $table->string('name');
-            $table->integer('product_id')->unsigned();
-            $table->foreign('product_id')->references('id')->on('products')->onDelete('cascade');
-            $table->boolean('is_dummy')->default(1);
-            $table->timestamps();
+        if (! Schema::hasTable('product_variations')) {
+            Schema::create('product_variations', function (Blueprint $table) {
+                $table->increments('id');
+                $table->string('name');
+                $table->integer('product_id')->unsigned();
+                $table->foreign('product_id')->references('id')->on('products')->onDelete('cascade');
+                $table->boolean('is_dummy')->default(1);
+                $table->timestamps();
 
-            //Indexing
-            $table->index('name');
-            $table->index('product_id');
-        });
+                //Indexing
+                $table->index('name');
+                $table->index('product_id');
+            });
+        }
     }
 
     /**

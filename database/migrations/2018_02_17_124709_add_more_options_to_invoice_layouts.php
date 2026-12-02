@@ -13,15 +13,17 @@ class AddMoreOptionsToInvoiceLayouts extends Migration
      */
     public function up()
     {
-        Schema::table('invoice_layouts', function (Blueprint $table) {
-            $table->string('invoice_heading_paid')->nullable()->after('invoice_heading');
-            $table->string('invoice_heading_not_paid')->nullable()->after('invoice_heading');
-            $table->string('total_due_label')->nullable()->after('total_label');
-            $table->string('paid_label')->nullable()->after('total_due_label');
-            $table->boolean('show_payments')->default(0)->after('show_barcode');
-            $table->boolean('show_customer')->default(0)->after('show_payments');
-            $table->string('customer_label')->nullable()->after('show_customer');
-        });
+        if (Schema::hasTable('invoice_layouts')) {
+            Schema::table('invoice_layouts', function (Blueprint $table) {
+                $table->string('invoice_heading_paid')->nullable()->after('invoice_heading');
+                $table->string('invoice_heading_not_paid')->nullable()->after('invoice_heading');
+                $table->string('total_due_label')->nullable()->after('total_label');
+                $table->string('paid_label')->nullable()->after('total_due_label');
+                $table->boolean('show_payments')->default(0)->after('show_barcode');
+                $table->boolean('show_customer')->default(0)->after('show_payments');
+                $table->string('customer_label')->nullable()->after('show_customer');
+            });
+        }
     }
 
     /**

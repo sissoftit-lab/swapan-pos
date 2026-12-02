@@ -13,9 +13,11 @@ class AddParentSellLineIdColumnToTransactionSellLinesTable extends Migration
      */
     public function up()
     {
-        Schema::table('transaction_sell_lines', function (Blueprint $table) {
-            $table->integer('parent_sell_line_id')->nullable()->after('sell_line_note');
-        });
+        if (Schema::hasTable('transaction_sell_lines')) {
+            Schema::table('transaction_sell_lines', function (Blueprint $table) {
+                $table->integer('parent_sell_line_id')->nullable()->after('sell_line_note');
+            });
+        }
     }
 
     /**

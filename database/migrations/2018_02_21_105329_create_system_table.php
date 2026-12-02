@@ -14,10 +14,12 @@ class CreateSystemTable extends Migration
      */
     public function up()
     {
-        Schema::create('system', function (Blueprint $table) {
-            $table->string('key');
-            $table->string('value');
-        });
+        if (! Schema::hasTable('system')) {
+            Schema::create('system', function (Blueprint $table) {
+                $table->string('key');
+                $table->string('value');
+            });
+        }
 
         $version = config('author.app_version');
 

@@ -13,9 +13,11 @@ class AddCommissionAgentToTransactionsTable extends Migration
      */
     public function up()
     {
-        Schema::table('transactions', function (Blueprint $table) {
-            $table->integer('commission_agent')->nullable()->after('expense_for');
-        });
+        if (Schema::hasTable('transactions')) {
+            Schema::table('transactions', function (Blueprint $table) {
+                $table->integer('commission_agent')->nullable()->after('expense_for');
+            });
+        }
     }
 
     /**

@@ -13,10 +13,12 @@ class CreateWarrantyChecksTable extends Migration
      */
     public function up()
     {
-        Schema::create('warranty_checks', function (Blueprint $table) {
-            $table->increments('id');
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('warranty_checks')) {
+            Schema::create('warranty_checks', function (Blueprint $table) {
+                $table->increments('id');
+                $table->timestamps();
+            });
+        }
     }
 
     /**

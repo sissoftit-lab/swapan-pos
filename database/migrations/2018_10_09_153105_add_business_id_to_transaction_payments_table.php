@@ -14,9 +14,11 @@ class AddBusinessIdToTransactionPaymentsTable extends Migration
      */
     public function up()
     {
-        Schema::table('transaction_payments', function (Blueprint $table) {
-            $table->integer('business_id')->after('transaction_id')->nullable();
-        });
+        if (Schema::hasTable('transaction_payments')) {
+            Schema::table('transaction_payments', function (Blueprint $table) {
+                $table->integer('business_id')->after('transaction_id')->nullable();
+            });
+        }
 
         $transaction_payments = TransactionPayment::with(['created_user'])->get();
         foreach ($transaction_payments as $transaction_payment) {

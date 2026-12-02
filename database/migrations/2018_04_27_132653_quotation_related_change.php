@@ -13,14 +13,18 @@ class QuotationRelatedChange extends Migration
      */
     public function up()
     {
-        Schema::table('transactions', function (Blueprint $table) {
-            $table->boolean('is_quotation')->after('status')->default(false);
-        });
+        if (Schema::hasTable('transactions')) {
+            Schema::table('transactions', function (Blueprint $table) {
+                $table->boolean('is_quotation')->after('status')->default(false);
+            });
+        }
 
-        Schema::table('invoice_layouts', function (Blueprint $table) {
-            $table->string('quotation_heading')->after('invoice_heading_paid')->nullable();
-            $table->string('quotation_no_prefix')->after('invoice_no_prefix')->nullable();
-        });
+        if (Schema::hasTable('invoice_layouts')) {
+            Schema::table('invoice_layouts', function (Blueprint $table) {
+                $table->string('quotation_heading')->after('invoice_heading_paid')->nullable();
+                $table->string('quotation_no_prefix')->after('invoice_no_prefix')->nullable();
+            });
+        }
     }
 
     /**

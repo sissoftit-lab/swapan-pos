@@ -13,9 +13,11 @@ class AddDocumentColumnToTransactionsTable extends Migration
      */
     public function up()
     {
-        Schema::table('transactions', function (Blueprint $table) {
-            $table->string('document')->nullable()->after('expense_for');
-        });
+        if (Schema::hasTable('transactions')) {
+            Schema::table('transactions', function (Blueprint $table) {
+                $table->string('document')->nullable()->after('expense_for');
+            });
+        }
     }
 
     /**
