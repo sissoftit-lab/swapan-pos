@@ -257,7 +257,7 @@
                   <td>{{ $payment_types[$payment->method] }}</td>
                   <td>{{ $payment->note }}</td>
                   @if($accounts_enabled)
-                    <td>{{$payment->payment_account->name or ''}}</td>
+                    <td>{{ $payment?->payment_account?->name ?? '' }}</td>
                   @endif
                   <td class="no-print">
                   @if((auth()->user()->can('purchase.payments') && (in_array($transaction->type, ['purchase', 'purchase_return']) )) || (auth()->user()->can('sell.payments') && (in_array($transaction->type, ['sell', 'sell_return']))) || auth()->user()->can('expense.access') )
