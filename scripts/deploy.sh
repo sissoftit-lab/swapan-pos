@@ -5,7 +5,8 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-php artisan migrate --force
+# NOTE: migrate is intentionally not run here. Run it manually only after
+# scripts/mark-applied-migrations.php has synced the migrations table.
 
 # Clear caches
 php artisan permission:cache-reset
