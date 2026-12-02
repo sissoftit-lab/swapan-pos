@@ -14,39 +14,61 @@ class AlterDecimalFieldsSize extends Migration
      */
     public function up()
     {
-        DB::statement("ALTER TABLE business MODIFY COLUMN default_sales_discount DECIMAL(20,2)");
+        $notNull0 = "NOT NULL DEFAULT 0";
 
-        DB::statement("ALTER TABLE transactions MODIFY COLUMN total_before_tax DECIMAL(20,2) NOT NULL DEFAULT 0");
-        DB::statement("ALTER TABLE transactions MODIFY COLUMN tax_amount DECIMAL(20,2) NOT NULL DEFAULT 0");
-        DB::statement("ALTER TABLE transactions MODIFY COLUMN shipping_charges DECIMAL(20,2) NOT NULL DEFAULT 0");
-        DB::statement("ALTER TABLE transactions MODIFY COLUMN final_total DECIMAL(20,2) NOT NULL 
-            DEFAULT 0");
-        DB::statement("ALTER TABLE transactions MODIFY COLUMN exchange_rate DECIMAL(20,2) NOT NULL 
-            DEFAULT 1");
+        // [table, column, extra column definition]
+        $columns = [
+            ['business', 'default_sales_discount', ''],
 
-        DB::statement("ALTER TABLE variations MODIFY COLUMN default_purchase_price DECIMAL(20,2)");
-        DB::statement("ALTER TABLE variations MODIFY COLUMN dpp_inc_tax DECIMAL(20,2) NOT NULL 
-            DEFAULT 0");
-        DB::statement("ALTER TABLE variations MODIFY COLUMN profit_percent DECIMAL(20,2) NOT NULL 
-            DEFAULT 0");
-        DB::statement("ALTER TABLE variations MODIFY COLUMN default_sell_price DECIMAL(20,2)");
-        DB::statement("ALTER TABLE variations MODIFY COLUMN sell_price_inc_tax DECIMAL(20,2)");
+            ['transactions', 'total_before_tax', $notNull0],
+            ['transactions', 'tax_amount', $notNull0],
+            ['transactions', 'shipping_charges', $notNull0],
+            ['transactions', 'final_total', $notNull0],
+            ['transactions', 'exchange_rate', "NOT NULL DEFAULT 1"],
 
-        DB::statement("ALTER TABLE purchase_lines MODIFY COLUMN purchase_price DECIMAL(20,2)");
-        DB::statement("ALTER TABLE purchase_lines MODIFY COLUMN purchase_price_inc_tax DECIMAL(20,2) NOT NULL DEFAULT 0");
-        DB::statement("ALTER TABLE purchase_lines MODIFY COLUMN item_tax DECIMAL(20,2)");
+            ['variations', 'default_purchase_price', ''],
+            ['variations', 'dpp_inc_tax', $notNull0],
+            ['variations', 'profit_percent', $notNull0],
+            ['variations', 'default_sell_price', ''],
+            ['variations', 'sell_price_inc_tax', ''],
 
-        DB::statement("ALTER TABLE transaction_sell_lines MODIFY COLUMN unit_price DECIMAL(20,2)");
-        DB::statement("ALTER TABLE transaction_sell_lines MODIFY COLUMN unit_price_inc_tax DECIMAL(20,2)");
-        DB::statement("ALTER TABLE transaction_sell_lines MODIFY COLUMN item_tax DECIMAL(20,2)");
+            ['purchase_lines', 'purchase_price', ''],
+            ['purchase_lines', 'purchase_price_inc_tax', $notNull0],
+            ['purchase_lines', 'item_tax', ''],
 
-        DB::statement("ALTER TABLE cash_registers MODIFY COLUMN closing_amount DECIMAL(20,2) NOT NULL DEFAULT 0");
+            ['transaction_sell_lines', 'unit_price', ''],
+            ['transaction_sell_lines', 'unit_price_inc_tax', ''],
+            ['transaction_sell_lines', 'item_tax', ''],
 
-        DB::statement("ALTER TABLE variation_location_details MODIFY COLUMN qty_available DECIMAL(20,2)");
-        
-        DB::statement("ALTER TABLE transaction_payments MODIFY COLUMN amount DECIMAL(20,2) NOT NULL DEFAULT 0");
+            ['cash_registers', 'closing_amount', $notNull0],
 
-        DB::statement("ALTER TABLE cash_register_transactions MODIFY COLUMN amount DECIMAL(20,2) NOT NULL DEFAULT 0");
+            ['variation_location_details', 'qty_available', ''],
+
+            ['transaction_payments', 'amount', $notNull0],
+
+            ['cash_register_transactions', 'amount', $notNull0],
+        ];
+
+        foreach ($columns as [$table, $column, $definition]) {
+            $current = DB::selectOne(
+                "SELECT DATA_TYPE, NUMERIC_PRECISION, NUMERIC_SCALE FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+                [$table, $column]
+            );
+
+            // Each MODIFY rebuilds the whole table, so skip columns that are
+            // missing or already DECIMAL(20,2) or wider.
+            if (! $current) {
+                continue;
+            }
+            if (strtolower($current->DATA_TYPE) === 'decimal'
+                && $current->NUMERIC_PRECISION >= 20
+                && $current->NUMERIC_SCALE >= 2) {
+                continue;
+            }
+
+            DB::statement("ALTER TABLE `{$table}` MODIFY COLUMN `{$column}` DECIMAL(20,2) {$definition}");
+        }
     }
 
     /**
