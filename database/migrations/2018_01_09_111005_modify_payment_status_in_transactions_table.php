@@ -14,7 +14,15 @@ class ModifyPaymentStatusInTransactionsTable extends Migration
      */
     public function up()
     {
-        DB::statement("ALTER TABLE transactions MODIFY COLUMN payment_status ENUM('paid', 'due', 'partial')");
+        // MODIFY rebuilds the whole table, so skip it when the enum already has 'partial'.
+        $column = DB::selectOne(
+            "SELECT COLUMN_TYPE FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'transactions' AND COLUMN_NAME = 'payment_status'"
+        );
+
+        if (! $column || strpos($column->COLUMN_TYPE, "'partial'") === false) {
+            DB::statement("ALTER TABLE transactions MODIFY COLUMN payment_status ENUM('paid', 'due', 'partial')");
+        }
     }
 
     /**
