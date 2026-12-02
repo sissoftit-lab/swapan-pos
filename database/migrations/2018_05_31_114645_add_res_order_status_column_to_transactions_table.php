@@ -15,7 +15,9 @@ class AddResOrderStatusColumnToTransactionsTable extends Migration
     {
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->enum('res_order_status', ['received', 'cooked', 'served'])->nullable()->after('res_waiter_id');
+                if (! Schema::hasColumn('transactions', 'res_order_status')) {
+                    $table->enum('res_order_status', ['received', 'cooked', 'served'])->nullable()->after('res_waiter_id');
+                }
             });
         }
     }

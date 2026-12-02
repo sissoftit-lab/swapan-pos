@@ -15,8 +15,12 @@ class AddPaidOnColumnToTransactionPaymentsTable extends Migration
     {
         if (Schema::hasTable('transaction_payments')) {
             Schema::table('transaction_payments', function (Blueprint $table) {
-                $table->dateTime('paid_on')->nullable()->after('bank_account_number');
-                $table->integer('created_by')->after('paid_on');
+                if (! Schema::hasColumn('transaction_payments', 'paid_on')) {
+                    $table->dateTime('paid_on')->nullable()->after('bank_account_number');
+                }
+                if (! Schema::hasColumn('transaction_payments', 'created_by')) {
+                    $table->integer('created_by')->after('paid_on');
+                }
 
                 //Indexing
                 $table->index('created_by');

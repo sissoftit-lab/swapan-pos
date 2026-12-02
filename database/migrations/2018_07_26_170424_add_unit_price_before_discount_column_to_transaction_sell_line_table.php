@@ -16,7 +16,9 @@ class AddUnitPriceBeforeDiscountColumnToTransactionSellLineTable extends Migrati
     {
         if (Schema::hasTable('transaction_sell_lines')) {
             Schema::table('transaction_sell_lines', function (Blueprint $table) {
-                $table->decimal('unit_price_before_discount', 20, 2)->after('quantity')->default(0);
+                if (! Schema::hasColumn('transaction_sell_lines', 'unit_price_before_discount')) {
+                    $table->decimal('unit_price_before_discount', 20, 2)->after('quantity')->default(0);
+                }
             });
         }
 

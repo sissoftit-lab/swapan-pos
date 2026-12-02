@@ -15,7 +15,9 @@ class AddQtyReturnedColumnToTransactionSellLinesPurchaseLinesTable extends Migra
     {
         if (Schema::hasTable('transaction_sell_lines_purchase_lines')) {
             Schema::table('transaction_sell_lines_purchase_lines', function (Blueprint $table) {
-                $table->decimal('qty_returned', 20, 4)->default(0)->after('quantity');
+                if (! Schema::hasColumn('transaction_sell_lines_purchase_lines', 'qty_returned')) {
+                    $table->decimal('qty_returned', 20, 4)->default(0)->after('quantity');
+                }
             });
         }
     }

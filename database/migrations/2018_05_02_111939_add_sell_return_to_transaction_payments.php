@@ -15,7 +15,9 @@ class AddSellReturnToTransactionPayments extends Migration
     {
         if (Schema::hasTable('transaction_payments')) {
             Schema::table('transaction_payments', function (Blueprint $table) {
-                $table->boolean('is_return')->after('transaction_id')->default(false)->comment('Used during sales to return the change');
+                if (! Schema::hasColumn('transaction_payments', 'is_return')) {
+                    $table->boolean('is_return')->after('transaction_id')->default(false)->comment('Used during sales to return the change');
+                }
             });
         }
     }

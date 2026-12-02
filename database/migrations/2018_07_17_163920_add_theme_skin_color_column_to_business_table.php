@@ -15,7 +15,9 @@ class AddThemeSkinColorColumnToBusinessTable extends Migration
     {
         if (Schema::hasTable('business')) {
             Schema::table('business', function (Blueprint $table) {
-                $table->char('theme_color', 20)->nullable()->after('ref_no_prefixes');
+                if (! Schema::hasColumn('business', 'theme_color')) {
+                    $table->char('theme_color', 20)->nullable()->after('ref_no_prefixes');
+                }
             });
         }
     }

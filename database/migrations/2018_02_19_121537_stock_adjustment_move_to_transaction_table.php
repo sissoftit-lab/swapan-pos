@@ -41,8 +41,12 @@ class StockAdjustmentMoveToTransactionTable extends Migration
 
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->enum('adjustment_type', ['normal', 'abnormal'])->nullable()->after('payment_status');
-                $table->decimal('total_amount_recovered', 20, 2)->comment("Used for stock adjustment.")->nullable()->after('exchange_rate');
+                if (! Schema::hasColumn('transactions', 'adjustment_type')) {
+                    $table->enum('adjustment_type', ['normal', 'abnormal'])->nullable()->after('payment_status');
+                }
+                if (! Schema::hasColumn('transactions', 'total_amount_recovered')) {
+                    $table->decimal('total_amount_recovered', 20, 2)->comment("Used for stock adjustment.")->nullable()->after('exchange_rate');
+                }
             });
         }
 

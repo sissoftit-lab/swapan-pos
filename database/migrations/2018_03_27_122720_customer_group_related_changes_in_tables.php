@@ -15,13 +15,17 @@ class CustomerGroupRelatedChangesInTables extends Migration
     {
         if (Schema::hasTable('contacts')) {
             Schema::table('contacts', function (Blueprint $table) {
-                $table->integer('customer_group_id')->nullable()->after('is_default');
+                if (! Schema::hasColumn('contacts', 'customer_group_id')) {
+                    $table->integer('customer_group_id')->nullable()->after('is_default');
+                }
             });
         }
 
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->integer('customer_group_id')->nullable()->after('contact_id')->comment('used to add customer group while selling');
+                if (! Schema::hasColumn('transactions', 'customer_group_id')) {
+                    $table->integer('customer_group_id')->nullable()->after('contact_id')->comment('used to add customer group while selling');
+                }
             });
         }
     }

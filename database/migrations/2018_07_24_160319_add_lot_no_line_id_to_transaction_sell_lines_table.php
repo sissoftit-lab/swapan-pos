@@ -15,7 +15,9 @@ class AddLotNoLineIdToTransactionSellLinesTable extends Migration
     {
         if (Schema::hasTable('transaction_sell_lines')) {
             Schema::table('transaction_sell_lines', function (Blueprint $table) {
-                $table->integer('lot_no_line_id')->nullable()->after('tax_id');
+                if (! Schema::hasColumn('transaction_sell_lines', 'lot_no_line_id')) {
+                    $table->integer('lot_no_line_id')->nullable()->after('tax_id');
+                }
             });
         }
     }

@@ -15,8 +15,12 @@ class AddPayTermsFieldTransactionsTable extends Migration
     {
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->integer('pay_term_number')->nullable()->after('created_by');
-                $table->enum('pay_term_type', ['days', 'months'])->nullable()->after('pay_term_number');
+                if (! Schema::hasColumn('transactions', 'pay_term_number')) {
+                    $table->integer('pay_term_number')->nullable()->after('created_by');
+                }
+                if (! Schema::hasColumn('transactions', 'pay_term_type')) {
+                    $table->enum('pay_term_type', ['days', 'months'])->nullable()->after('pay_term_number');
+                }
             });
         }
     }

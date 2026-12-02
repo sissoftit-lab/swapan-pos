@@ -15,7 +15,9 @@ class AddTableTaxHeadingsToInvoiceLayout extends Migration
     {
         if (Schema::hasTable('invoice_layouts')) {
             Schema::table('invoice_layouts', function (Blueprint $table) {
-                $table->text('table_tax_headings')->nullable()->after('cn_amount_label');
+                if (! Schema::hasColumn('invoice_layouts', 'table_tax_headings')) {
+                    $table->text('table_tax_headings')->nullable()->after('cn_amount_label');
+                }
             });
         }
     }

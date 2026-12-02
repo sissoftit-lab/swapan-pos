@@ -15,7 +15,9 @@ class AddWeightToProductsTable extends Migration
     {
         if (Schema::hasTable('products')) {
             Schema::table('products', function (Blueprint $table) {
-                $table->string('weight')->after('enable_sr_no')->nullable();
+                if (! Schema::hasColumn('products', 'weight')) {
+                    $table->string('weight')->after('enable_sr_no')->nullable();
+                }
             });
         }
     }

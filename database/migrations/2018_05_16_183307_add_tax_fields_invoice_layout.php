@@ -15,8 +15,12 @@ class AddTaxFieldsInvoiceLayout extends Migration
     {
         if (Schema::hasTable('invoice_layouts')) {
             Schema::table('invoice_layouts', function (Blueprint $table) {
-                $table->string('client_tax_label')->after('client_id_label')->nullable();
-                $table->string('cat_code_label')->after('table_subtotal_label')->nullable();
+                if (! Schema::hasColumn('invoice_layouts', 'client_tax_label')) {
+                    $table->string('client_tax_label')->after('client_id_label')->nullable();
+                }
+                if (! Schema::hasColumn('invoice_layouts', 'cat_code_label')) {
+                    $table->string('cat_code_label')->after('table_subtotal_label')->nullable();
+                }
             });
         }
     }

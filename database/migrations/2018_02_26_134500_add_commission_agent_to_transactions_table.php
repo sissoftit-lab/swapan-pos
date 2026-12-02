@@ -15,7 +15,9 @@ class AddCommissionAgentToTransactionsTable extends Migration
     {
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->integer('commission_agent')->nullable()->after('expense_for');
+                if (! Schema::hasColumn('transactions', 'commission_agent')) {
+                    $table->integer('commission_agent')->nullable()->after('expense_for');
+                }
             });
         }
     }

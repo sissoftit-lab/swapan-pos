@@ -18,10 +18,18 @@ class ModifyUsersTableForSalesCmmsnAgnt extends Migration
 
         if (Schema::hasTable('users')) {
             Schema::table('users', function (Blueprint $table) {
-                $table->char('contact_no', 15)->nullable()->after('language');
-                $table->text('address')->nullable()->after('contact_no');
-                $table->boolean('is_cmmsn_agnt')->default(0)->after('business_id');
-                $table->decimal('cmmsn_percent', 4, 2)->default(0)->after('is_cmmsn_agnt');
+                if (! Schema::hasColumn('users', 'contact_no')) {
+                    $table->char('contact_no', 15)->nullable()->after('language');
+                }
+                if (! Schema::hasColumn('users', 'address')) {
+                    $table->text('address')->nullable()->after('contact_no');
+                }
+                if (! Schema::hasColumn('users', 'is_cmmsn_agnt')) {
+                    $table->boolean('is_cmmsn_agnt')->default(0)->after('business_id');
+                }
+                if (! Schema::hasColumn('users', 'cmmsn_percent')) {
+                    $table->decimal('cmmsn_percent', 4, 2)->default(0)->after('is_cmmsn_agnt');
+                }
             });
         }
     }

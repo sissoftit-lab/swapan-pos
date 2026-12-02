@@ -15,7 +15,9 @@ class AddPosSettingsToBusinessTable extends Migration
     {
         if (Schema::hasTable('business')) {
             Schema::table('business', function (Blueprint $table) {
-                $table->text('pos_settings')->after('keyboard_shortcuts')->nullable();
+                if (! Schema::hasColumn('business', 'pos_settings')) {
+                    $table->text('pos_settings')->after('keyboard_shortcuts')->nullable();
+                }
             });
         }
     }

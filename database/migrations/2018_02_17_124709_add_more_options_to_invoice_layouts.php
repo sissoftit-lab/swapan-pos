@@ -15,13 +15,27 @@ class AddMoreOptionsToInvoiceLayouts extends Migration
     {
         if (Schema::hasTable('invoice_layouts')) {
             Schema::table('invoice_layouts', function (Blueprint $table) {
-                $table->string('invoice_heading_paid')->nullable()->after('invoice_heading');
-                $table->string('invoice_heading_not_paid')->nullable()->after('invoice_heading');
-                $table->string('total_due_label')->nullable()->after('total_label');
-                $table->string('paid_label')->nullable()->after('total_due_label');
-                $table->boolean('show_payments')->default(0)->after('show_barcode');
-                $table->boolean('show_customer')->default(0)->after('show_payments');
-                $table->string('customer_label')->nullable()->after('show_customer');
+                if (! Schema::hasColumn('invoice_layouts', 'invoice_heading_paid')) {
+                    $table->string('invoice_heading_paid')->nullable()->after('invoice_heading');
+                }
+                if (! Schema::hasColumn('invoice_layouts', 'invoice_heading_not_paid')) {
+                    $table->string('invoice_heading_not_paid')->nullable()->after('invoice_heading');
+                }
+                if (! Schema::hasColumn('invoice_layouts', 'total_due_label')) {
+                    $table->string('total_due_label')->nullable()->after('total_label');
+                }
+                if (! Schema::hasColumn('invoice_layouts', 'paid_label')) {
+                    $table->string('paid_label')->nullable()->after('total_due_label');
+                }
+                if (! Schema::hasColumn('invoice_layouts', 'show_payments')) {
+                    $table->boolean('show_payments')->default(0)->after('show_barcode');
+                }
+                if (! Schema::hasColumn('invoice_layouts', 'show_customer')) {
+                    $table->boolean('show_customer')->default(0)->after('show_payments');
+                }
+                if (! Schema::hasColumn('invoice_layouts', 'customer_label')) {
+                    $table->string('customer_label')->nullable()->after('show_customer');
+                }
             });
         }
     }

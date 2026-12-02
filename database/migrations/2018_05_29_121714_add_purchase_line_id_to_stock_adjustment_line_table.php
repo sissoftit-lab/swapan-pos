@@ -15,7 +15,9 @@ class AddPurchaseLineIdToStockAdjustmentLineTable extends Migration
     {
         if (Schema::hasTable('stock_adjustment_lines')) {
             Schema::table('stock_adjustment_lines', function (Blueprint $table) {
-                $table->integer('purchase_line_id')->nullable()->after('unit_price');
+                if (! Schema::hasColumn('stock_adjustment_lines', 'purchase_line_id')) {
+                    $table->integer('purchase_line_id')->nullable()->after('unit_price');
+                }
             });
         }
     }

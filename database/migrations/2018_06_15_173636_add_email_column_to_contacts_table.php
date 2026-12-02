@@ -15,7 +15,9 @@ class AddEmailColumnToContactsTable extends Migration
     {
         if (Schema::hasTable('contacts')) {
             Schema::table('contacts', function (Blueprint $table) {
-                $table->string('email')->nullable()->after('name');
+                if (! Schema::hasColumn('contacts', 'email')) {
+                    $table->string('email')->nullable()->after('name');
+                }
             });
         }
     }

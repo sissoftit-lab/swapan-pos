@@ -15,7 +15,9 @@ class AddQuantityReturnedColumnToPurchaseLinesTable extends Migration
     {
         if (Schema::hasTable('purchase_lines')) {
             Schema::table('purchase_lines', function (Blueprint $table) {
-                $table->decimal('quantity_returned', 20, 4)->default(0)->after('quantity_adjusted');
+                if (! Schema::hasColumn('purchase_lines', 'quantity_returned')) {
+                    $table->decimal('quantity_returned', 20, 4)->default(0)->after('quantity_adjusted');
+                }
             });
         }
     }

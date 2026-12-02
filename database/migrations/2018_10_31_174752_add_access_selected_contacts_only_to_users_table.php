@@ -15,8 +15,8 @@ class AddAccessSelectedContactsOnlyToUsersTable extends Migration
     {
         if (Schema::hasTable('users')) {
             Schema::table('users', function (Blueprint $table) {
-                $table->boolean('selected_contacts')->default(false)
-                    ->after('cmmsn_percent');
+                if (! Schema::hasColumn('users', 'selected_contacts')) {                    $table->boolean('selected_contacts')->default(false)
+                    ->after('cmmsn_percent');                }
             });
         }
     }

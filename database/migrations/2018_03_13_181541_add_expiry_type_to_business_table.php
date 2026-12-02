@@ -15,7 +15,9 @@ class AddExpiryTypeToBusinessTable extends Migration
     {
         if (Schema::hasTable('business')) {
             Schema::table('business', function (Blueprint $table) {
-                $table->enum('expiry_type', ['add_expiry', 'add_manufacturing'])->after('enable_product_expiry')->default('add_expiry');
+                if (! Schema::hasColumn('business', 'expiry_type')) {
+                    $table->enum('expiry_type', ['add_expiry', 'add_manufacturing'])->after('enable_product_expiry')->default('add_expiry');
+                }
             });
         }
     }

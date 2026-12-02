@@ -18,7 +18,9 @@ class AddNewPaymentMethodsToTransactionPaymentsTable extends Migration
 
         if (Schema::hasTable('transaction_payments')) {
             Schema::table('transaction_payments', function (Blueprint $table) {
-                $table->string('transaction_no')->nullable()->after('method');
+                if (! Schema::hasColumn('transaction_payments', 'transaction_no')) {
+                    $table->string('transaction_no')->nullable()->after('method');
+                }
             });
         }
     }

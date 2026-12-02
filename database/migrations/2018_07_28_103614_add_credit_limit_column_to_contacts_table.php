@@ -15,7 +15,9 @@ class AddCreditLimitColumnToContactsTable extends Migration
     {
         if (Schema::hasTable('contacts')) {
             Schema::table('contacts', function (Blueprint $table) {
-                $table->decimal('credit_limit', 20, 2)->nullable()->after('pay_term_type');
+                if (! Schema::hasColumn('contacts', 'credit_limit')) {
+                    $table->decimal('credit_limit', 20, 2)->nullable()->after('pay_term_type');
+                }
             });
         }
     }

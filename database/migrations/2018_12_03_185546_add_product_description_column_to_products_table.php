@@ -15,7 +15,9 @@ class AddProductDescriptionColumnToProductsTable extends Migration
     {
         if (Schema::hasTable('products')) {
             Schema::table('products', function (Blueprint $table) {
-                $table->text('product_description')->nullable()->after('image');
+                if (! Schema::hasColumn('products', 'product_description')) {
+                    $table->text('product_description')->nullable()->after('image');
+                }
             });
         }
     }

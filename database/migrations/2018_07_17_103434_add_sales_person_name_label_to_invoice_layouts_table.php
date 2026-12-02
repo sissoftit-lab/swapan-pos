@@ -15,8 +15,12 @@ class AddSalesPersonNameLabelToInvoiceLayoutsTable extends Migration
     {
         if (Schema::hasTable('invoice_layouts')) {
             Schema::table('invoice_layouts', function (Blueprint $table) {
-                $table->string('sales_person_label')->nullable()->after('show_sale_description');
-                $table->boolean('show_sales_person')->default(0)->after('sales_person_label');
+                if (! Schema::hasColumn('invoice_layouts', 'sales_person_label')) {
+                    $table->string('sales_person_label')->nullable()->after('show_sale_description');
+                }
+                if (! Schema::hasColumn('invoice_layouts', 'show_sales_person')) {
+                    $table->boolean('show_sales_person')->default(0)->after('sales_person_label');
+                }
             });
         }
     }

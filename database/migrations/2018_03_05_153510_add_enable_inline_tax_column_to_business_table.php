@@ -15,8 +15,12 @@ class AddEnableInlineTaxColumnToBusinessTable extends Migration
     {
         if (Schema::hasTable('business')) {
             Schema::table('business', function (Blueprint $table) {
-                $table->boolean('enable_inline_tax')->default(1)->after('item_addition_method');
-                $table->enum('currency_symbol_placement', ['before', 'after'])->after('enable_inline_tax')->default('before');
+                if (! Schema::hasColumn('business', 'enable_inline_tax')) {
+                    $table->boolean('enable_inline_tax')->default(1)->after('item_addition_method');
+                }
+                if (! Schema::hasColumn('business', 'currency_symbol_placement')) {
+                    $table->enum('currency_symbol_placement', ['before', 'after'])->after('enable_inline_tax')->default('before');
+                }
             });
         }
     }

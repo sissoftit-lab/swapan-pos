@@ -15,7 +15,9 @@ class AddExchangeRateToTransactionsTable extends Migration
     {
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->decimal('exchange_rate', 8, 3)->default(1)->after('expense_for');
+                if (! Schema::hasColumn('transactions', 'exchange_rate')) {
+                    $table->decimal('exchange_rate', 8, 3)->default(1)->after('expense_for');
+                }
             });
         }
     }

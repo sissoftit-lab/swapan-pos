@@ -16,11 +16,21 @@ class AddPrinterRelatedFieldsToBusinessLocationsTable extends Migration
         if (Schema::hasTable('business_locations')) {
             Schema::table('business_locations', function (Blueprint $table) {
             
-                $table->boolean('print_receipt_on_invoice')->nullable()->default(1)->after('invoice_layout_id');
+                if (! Schema::hasColumn('business_locations', 'print_receipt_on_invoice')) {            
+                    $table->boolean('print_receipt_on_invoice')->nullable()->default(1)->after('invoice_layout_id');            
+                }
 
-                $table->enum('receipt_printer_type', ['browser', 'printer'])->default('browser')->after('print_receipt_on_invoice');
+                if (! Schema::hasColumn('business_locations', 'receipt_printer_type')) {
 
-                $table->integer('printer_id')->nullable()->after('receipt_printer_type');
+                    $table->enum('receipt_printer_type', ['browser', 'printer'])->default('browser')->after('print_receipt_on_invoice');
+
+                }
+
+                if (! Schema::hasColumn('business_locations', 'printer_id')) {
+
+                    $table->integer('printer_id')->nullable()->after('receipt_printer_type');
+
+                }
             });
         }
     }

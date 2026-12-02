@@ -15,8 +15,12 @@ class AddMfgDateAndExpDatePurchaseLinesTable extends Migration
     {
         if (Schema::hasTable('purchase_lines')) {
             Schema::table('purchase_lines', function (Blueprint $table) {
-                $table->date('mfg_date')->after('tax_id')->nullable();
-                $table->date('exp_date')->after('mfg_date')->nullable();
+                if (! Schema::hasColumn('purchase_lines', 'mfg_date')) {
+                    $table->date('mfg_date')->after('tax_id')->nullable();
+                }
+                if (! Schema::hasColumn('purchase_lines', 'exp_date')) {
+                    $table->date('exp_date')->after('mfg_date')->nullable();
+                }
             });
         }
     }

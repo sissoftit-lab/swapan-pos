@@ -15,8 +15,12 @@ class AddExpiryPeriodAndExpiryPeriodTypeColumnsToProductsTable extends Migration
     {
         if (Schema::hasTable('products')) {
             Schema::table('products', function (Blueprint $table) {
-                $table->decimal('expiry_period', 4, 2)->after('barcode_type')->nullable();
-                $table->enum('expiry_period_type', ['days', 'months'])->after('expiry_period')->nullable();
+                if (! Schema::hasColumn('products', 'expiry_period')) {
+                    $table->decimal('expiry_period', 4, 2)->after('barcode_type')->nullable();
+                }
+                if (! Schema::hasColumn('products', 'expiry_period_type')) {
+                    $table->enum('expiry_period_type', ['days', 'months'])->after('expiry_period')->nullable();
+                }
             });
         }
     }

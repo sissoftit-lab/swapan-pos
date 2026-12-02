@@ -18,7 +18,9 @@ class ModifyTransactionsTableForPurchaseReturn extends Migration
         
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->integer('return_parent_id')->nullable()->after('transfer_parent_id');
+                if (! Schema::hasColumn('transactions', 'return_parent_id')) {
+                    $table->integer('return_parent_id')->nullable()->after('transfer_parent_id');
+                }
             });
         }
     }

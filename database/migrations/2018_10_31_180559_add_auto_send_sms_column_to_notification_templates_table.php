@@ -15,7 +15,9 @@ class AddAutoSendSmsColumnToNotificationTemplatesTable extends Migration
     {
         if (Schema::hasTable('notification_templates')) {
             Schema::table('notification_templates', function (Blueprint $table) {
-                $table->boolean('auto_send_sms')->after('auto_send')->default(0);
+                if (! Schema::hasColumn('notification_templates', 'auto_send_sms')) {
+                    $table->boolean('auto_send_sms')->after('auto_send')->default(0);
+                }
             });
         }
     }

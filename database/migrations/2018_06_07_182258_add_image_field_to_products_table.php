@@ -15,7 +15,9 @@ class AddImageFieldToProductsTable extends Migration
     {
         if (Schema::hasTable('products')) {
             Schema::table('products', function (Blueprint $table) {
-                $table->string('image')->nullable()->after('weight');
+                if (! Schema::hasColumn('products', 'image')) {
+                    $table->string('image')->nullable()->after('weight');
+                }
             });
         }
     }

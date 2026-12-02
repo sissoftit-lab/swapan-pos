@@ -15,7 +15,9 @@ class AddIsDirectSaleColumnToTransactionsTable extends Migration
     {
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->boolean('is_direct_sale')->default(0)->after('document');
+                if (! Schema::hasColumn('transactions', 'is_direct_sale')) {
+                    $table->boolean('is_direct_sale')->default(0)->after('document');
+                }
             });
         }
     }

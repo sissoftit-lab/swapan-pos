@@ -15,7 +15,9 @@ class AddProductRacksTable extends Migration
     {
         if (Schema::hasTable('business')) {
             Schema::table('business', function (Blueprint $table) {
-                $table->boolean('enable_racks')->after('default_unit')->default(false);
+                if (! Schema::hasColumn('business', 'enable_racks')) {
+                    $table->boolean('enable_racks')->after('default_unit')->default(false);
+                }
             });
         }
 

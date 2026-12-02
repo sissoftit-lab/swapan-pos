@@ -15,7 +15,9 @@ class AddKeyboardShortcutColumnToBusinessTable extends Migration
     {
         if (Schema::hasTable('business')) {
             Schema::table('business', function (Blueprint $table) {
-                $table->text('keyboard_shortcuts')->nullable()->after('stock_expiry_alert_days');
+                if (! Schema::hasColumn('business', 'keyboard_shortcuts')) {
+                    $table->text('keyboard_shortcuts')->nullable()->after('stock_expiry_alert_days');
+                }
             });
         }
     }

@@ -19,8 +19,12 @@ class ModifyTransactionsTableForStockTransfer extends Migration
 
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->integer('transfer_parent_id')->nullable()->after('total_amount_recovered');
-                $table->integer('opening_stock_product_id')->nullable()->after('transfer_parent_id');
+                if (! Schema::hasColumn('transactions', 'transfer_parent_id')) {
+                    $table->integer('transfer_parent_id')->nullable()->after('total_amount_recovered');
+                }
+                if (! Schema::hasColumn('transactions', 'opening_stock_product_id')) {
+                    $table->integer('opening_stock_product_id')->nullable()->after('transfer_parent_id');
+                }
             });
         }
     }

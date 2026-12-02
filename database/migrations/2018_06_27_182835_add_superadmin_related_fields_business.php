@@ -16,8 +16,12 @@ class AddSuperadminRelatedFieldsBusiness extends Migration
     {
         if (Schema::hasTable('business')) {
             Schema::table('business', function (Blueprint $table) {
-                $table->integer('created_by')->nullable()->after('ref_no_prefixes');
-                $table->boolean('is_active')->default(true)->after('created_by');
+                if (! Schema::hasColumn('business', 'created_by')) {
+                    $table->integer('created_by')->nullable()->after('ref_no_prefixes');
+                }
+                if (! Schema::hasColumn('business', 'is_active')) {
+                    $table->boolean('is_active')->default(true)->after('created_by');
+                }
             });
         }
 

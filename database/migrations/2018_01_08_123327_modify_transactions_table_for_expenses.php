@@ -19,12 +19,24 @@ class ModifyTransactionsTableForExpenses extends Migration
 
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->integer('expense_category_id')->nullable()->unsigned()->after('final_total');
-                $table->foreign('expense_category_id')->references('id')->on('expense_categories')->onDelete('cascade');
-                $table->integer('expense_for')->nullable()->unsigned()->after('expense_category_id');
-                $table->foreign('expense_for')->references('id')->on('users')->onDelete('cascade');
+                if (! Schema::hasColumn('transactions', 'expense_category_id')) {
+                    $table->integer('expense_category_id')->nullable()->unsigned()->after('final_total');
+                }
+                if (! Schema::hasColumn('transactions', 'expense_category_id')) {
+                    $table->foreign('expense_category_id')->references('id')->on('expense_categories')->onDelete('cascade');
+                }
+                if (! Schema::hasColumn('transactions', 'expense_for')) {
+                    $table->integer('expense_for')->nullable()->unsigned()->after('expense_category_id');
+                }
+                if (! Schema::hasColumn('transactions', 'expense_for')) {
+                    $table->foreign('expense_for')->references('id')->on('users')->onDelete('cascade');
+                }
 
-                $table->index('expense_category_id');
+                if (! Schema::hasColumn('transactions', 'expense_category_id')) {
+
+                    $table->index('expense_category_id');
+
+                }
             });
         }
     }

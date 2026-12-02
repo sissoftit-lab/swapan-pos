@@ -15,7 +15,9 @@ class AddContactIdToContactsTable extends Migration
     {
         if (Schema::hasTable('contacts')) {
             Schema::table('contacts', function (Blueprint $table) {
-                $table->string('contact_id')->nullable()->after('name');
+                if (! Schema::hasColumn('contacts', 'contact_id')) {
+                    $table->string('contact_id')->nullable()->after('name');
+                }
             });
         }
     }

@@ -13,12 +13,20 @@ class AddInvoiceSchemeIdAndInvoiceLayoutIdToBusinessLocations extends Migration
      */
     public function up()
     {
-        if (Schema::hasTable('business_locations')) {
+        if (Schema::hasTable('business_locations') && ! Schema::hasColumn('business_locations', 'invoice_scheme_id')) {
             Schema::table('business_locations', function (Blueprint $table) {
-                $table->integer('invoice_scheme_id')->unsigned()->after('zip_code');
-                $table->foreign('invoice_scheme_id')->references('id')->on('invoice_schemes')->onDelete('cascade');
-                 $table->integer('invoice_layout_id')->unsigned()->after('invoice_scheme_id');
-                $table->foreign('invoice_layout_id')->references('id')->on('invoice_layouts')->onDelete('cascade');
+                if (! Schema::hasColumn('business_locations', 'invoice_scheme_id')) {
+                    $table->integer('invoice_scheme_id')->unsigned()->after('zip_code');
+                }
+                if (! Schema::hasColumn('business_locations', 'invoice_scheme_id')) {
+                    $table->foreign('invoice_scheme_id')->references('id')->on('invoice_schemes')->onDelete('cascade');
+                }
+                 if (! Schema::hasColumn('business_locations', 'invoice_layout_id')) {
+                     $table->integer('invoice_layout_id')->unsigned()->after('invoice_scheme_id');
+                 }
+                if (! Schema::hasColumn('business_locations', 'invoice_layout_id')) {
+                    $table->foreign('invoice_layout_id')->references('id')->on('invoice_layouts')->onDelete('cascade');
+                }
             });
         }
     }

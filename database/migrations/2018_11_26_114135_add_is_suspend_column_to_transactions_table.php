@@ -15,7 +15,9 @@ class AddIsSuspendColumnToTransactionsTable extends Migration
     {
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {
-                $table->boolean('is_suspend')->default(0)->after('is_direct_sale');
+                if (! Schema::hasColumn('transactions', 'is_suspend')) {
+                    $table->boolean('is_suspend')->default(0)->after('is_direct_sale');
+                }
             });
         }
     }

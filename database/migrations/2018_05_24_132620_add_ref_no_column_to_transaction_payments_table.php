@@ -15,7 +15,9 @@ class AddRefNoColumnToTransactionPaymentsTable extends Migration
     {
         if (Schema::hasTable('transaction_payments')) {
             Schema::table('transaction_payments', function (Blueprint $table) {
-                $table->string('payment_ref_no')->nullable()->after('note');
+                if (! Schema::hasColumn('transaction_payments', 'payment_ref_no')) {
+                    $table->string('payment_ref_no')->nullable()->after('note');
+                }
             });
         }
     }
