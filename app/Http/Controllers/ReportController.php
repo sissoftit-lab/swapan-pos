@@ -609,14 +609,19 @@ class ReportController extends Controller
             return view('report.income_expenditure', compact('business_locations', 'first_location'));
         }
 
-        $start = \Carbon::parse($request->get('start_date'))->format('Y-m-d');
-        $end = \Carbon::parse($request->get('end_date'))->format('Y-m-d');
         $location_id = $request->get('location_id');
 
-        $data = $this->cashFlow($business_id, $start, $end, $location_id);
-        $data['opening_cash'] = $this->cashBefore($business_id, $start, $location_id);
+        //All data: from the first transaction to today, or to a later dated entry
+        $range = DB::table('transactions')
+            ->where('business_id', $business_id)
+            ->selectRaw('MIN(transaction_date) as first_date, MAX(transaction_date) as last_date')
+            ->first();
+        $today = \Carbon::today()->format('Y-m-d');
+        $start = \Carbon::parse($range->first_date ?: $today)->format('Y-m-d');
+        $end = max($today, \Carbon::parse($range->last_date ?: $today)->format('Y-m-d'));
 
-        $data['total_income'] += $data['opening_cash'];
+        $data = $this->cashFlow($business_id, $start, $end, $location_id);
+
         $data['cash_in_hand'] = $data['total_income'] - $data['total_spending'];
 
         $data['cost_of_sales'] = $this->transactionUtil->getCostTotals($business_id, $start, $end, $location_id)
@@ -641,56 +646,9 @@ class ReportController extends Controller
 
         $data['net_profit'] = $data['actual_profit'] - $data['total_expense'] + $data['adjustment_balance'];
 
-        list($data['previous_stock'], $data['closing_stock']) = $this->stockValues($business_id, $start, $end, $location_id);
-        $data['stock_improvement'] = $data['closing_stock'] - $data['previous_stock'];
+        list(, $data['closing_stock']) = $this->stockValues($business_id, $start, $end, $location_id);
 
         return $data;
-    }
-
-    /**
-     * Cash carried forward: everything received minus everything spent before the date
-     */
-    private function cashBefore($business_id, $date, $location_id)
-    {
-        $before = $date . ' 00:00:00';
-        $permitted_locations = auth()->user()->permitted_locations();
-
-        $transactions = function () use ($business_id, $location_id, $permitted_locations) {
-            $query = DB::table('transactions as t')->where('t.business_id', $business_id);
-            if ($permitted_locations != 'all') {
-                $query->whereIn('t.location_id', $permitted_locations);
-            }
-            if (!empty($location_id)) {
-                $query->where('t.location_id', $location_id);
-            }
-            return $query;
-        };
-
-        //Money received on sales minus money paid on purchases
-        $payments = (float) $transactions()
-            ->join('transaction_payments as tp', 'tp.transaction_id', '=', 't.id')
-            ->leftJoin('contacts as c', 'c.id', '=', 't.contact_id')
-            ->whereIn('t.type', ['sell', 'purchase', 'opening_balance'])
-            ->where('tp.paid_on', '<', $before)
-            ->selectRaw("SUM(IF(tp.is_return = 1, -1, 1) * tp.amount * CASE
-                    WHEN t.type = 'sell' AND t.status = 'final' AND t.transaction_date < ? THEN 1
-                    WHEN t.type = 'purchase' AND t.transaction_date < ? THEN -1
-                    WHEN t.type = 'opening_balance' AND c.type IN ('customer', 'both') THEN 1
-                    WHEN t.type = 'opening_balance' AND c.type = 'supplier' THEN -1
-                    ELSE 0 END) as v", [$before, $before])
-            ->value('v');
-
-        //Returns and paid expenses
-        $others = (float) $transactions()
-            ->whereIn('t.type', ['sell_return', 'purchase_return', 'expense'])
-            ->where('t.transaction_date', '<', $before)
-            ->selectRaw("SUM(CASE
-                    WHEN t.type = 'purchase_return' THEN t.final_total
-                    WHEN t.type = 'sell_return' OR t.payment_status = 'paid' THEN -t.final_total
-                    ELSE 0 END) as v")
-            ->value('v');
-
-        return $payments + $others;
     }
 
     /**

@@ -43,7 +43,6 @@
                 <option value="{{ $key }}" {{ (string) $key === (string) $first_location ? 'selected' : '' }}>{{ $value }}</option>
             @endforeach
         </select>
-        <button type="button" class="btn btn-primary btn-sm" id="ie_date"><i class="fa fa-calendar"></i> {{ __('messages.filter_by_date') }}</button>
         <button type="button" class="btn btn-default btn-sm" onclick="window.print();"><i class="fa fa-print"></i> @lang('messages.print')</button>
         <button type="button" class="btn btn-success btn-sm" id="ie_excel" disabled><i class="fa fa-file-excel-o"></i> Excel</button>
     </div>
@@ -51,7 +50,7 @@
     <div class="ie-report">
         <h4>{{ session()->get('business.name') }}</h4>
         <div class="ie-title">Income &amp; Expenditure Report</div>
-        <div class="ie-range">Date Range : <span id="ie_range"></span></div>
+        <div class="ie-range">All Data (up to {{ \Carbon::today()->format(session('business.date_format', 'd-m-Y')) }})</div>
 
         <table>
             <tr class="hero"><td>Current Cash In Hand</td><td data-ie="cash_in_hand"></td></tr>
@@ -60,7 +59,6 @@
         <table>
             <tr class="title income"><th colspan="2">Total Cash Incomes</th></tr>
             <tr class="sub"><th>Described</th><th>Amount</th></tr>
-            <tr><td>Previous Hand Cash</td><td data-ie="opening_cash"></td></tr>
             <tr><td>Total Sales</td><td data-ie="total_sales"></td></tr>
             <tr><td>Total Sales Due Paid</td><td data-ie="sales_due_paid"></td></tr>
             <tr><td>Total Purchase Due</td><td data-ie="purchase_due"></td></tr>
@@ -108,8 +106,6 @@
 
         <table>
             <tr><td>Closing Stock</td><td data-ie="closing_stock"></td></tr>
-            <tr class="red"><td>Previous Stock</td><td data-ie="previous_stock"></td></tr>
-            <tr class="bold navy"><td>Stock Improvement</td><td data-ie="stock_improvement"></td></tr>
         </table>
     </div>
 </section>
@@ -118,10 +114,9 @@
 @section('javascript')
 <script>
 $(function () {
-    var start = moment().startOf('month'), end = moment().endOf('month'), request;
+    var request;
 
     function load() {
-        $('#ie_range').text(start.format(moment_date_format) + ' ~ ' + end.format(moment_date_format));
         $('[data-ie]').html('<i class="fa fa-refresh fa-spin"></i>');
         $('#ie_excel').prop('disabled', true);
         if (request) {
@@ -131,8 +126,6 @@ $(function () {
             url: '/reports/income-expenditure',
             dataType: 'json',
             data: {
-                start_date: start.format('YYYY-MM-DD'),
-                end_date: end.format('YYYY-MM-DD'),
                 location_id: $('#ie_location').val()
             },
             success: function (data) {
@@ -152,11 +145,6 @@ $(function () {
     }
 
     $('#ie_location').change(load);
-    $('#ie_date').daterangepicker($.extend({}, dateRangeSettings, { startDate: start, endDate: end }), function (s, e) {
-        start = s;
-        end = e;
-        load();
-    });
     //Excel opens an HTML table saved as .xls; styles have to be inline
     $('#ie_excel').click(function () {
         function cell(text, style, attrs) {
@@ -195,7 +183,7 @@ $(function () {
 
         var link = document.createElement('a');
         link.href = URL.createObjectURL(new Blob(['﻿', html], { type: 'application/vnd.ms-excel' }));
-        link.download = 'income-expenditure-' + start.format('YYYY-MM-DD') + '-to-' + end.format('YYYY-MM-DD') + '.xls';
+        link.download = 'income-expenditure-' + moment().format('YYYY-MM-DD') + '.xls';
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
