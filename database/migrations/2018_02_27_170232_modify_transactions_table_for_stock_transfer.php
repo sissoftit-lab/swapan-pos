@@ -14,8 +14,15 @@ class ModifyTransactionsTableForStockTransfer extends Migration
      */
     public function up()
     {
-        DB::statement("ALTER TABLE `transactions` CHANGE `type` `type` ENUM('purchase','sell', 'expense',
+        // Rewriting the enum blanks every row whose type is not listed, so skip it when 'opening_stock' already exists.
+        $type = DB::selectOne(
+            "SELECT COLUMN_TYPE FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'transactions' AND COLUMN_NAME = 'type'"
+        );
+        if (! $type || strpos($type->COLUMN_TYPE, "'opening_stock'") === false) {
+            DB::statement("ALTER TABLE `transactions` CHANGE `type` `type` ENUM('purchase','sell', 'expense',
             'stock_adjustment', 'sell_transfer', 'purchase_transfer', 'opening_stock') DEFAULT NULL");
+        }
 
         if (Schema::hasTable('transactions')) {
             Schema::table('transactions', function (Blueprint $table) {

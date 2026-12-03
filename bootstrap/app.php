@@ -23,10 +23,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontReport([
             \Illuminate\Auth\AuthenticationException::class,
             \Illuminate\Auth\Access\AuthorizationException::class,
-            \Symfony\Component\HttpKernel\Exception\HttpException::class,
-            \Illuminate\Database\Eloquent\ModelNotFoundException::class,
-            \Illuminate\Session\TokenMismatchException::class,
-            \Illuminate\Validation\ValidationException::class,
         ]);
 
         $exceptions->report(function (Throwable $e) {
