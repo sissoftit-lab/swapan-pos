@@ -48,6 +48,14 @@
 						<th>@lang('messages.action')</th>
         			</tr>
         		</thead>
+                <tfoot>
+                    <tr class="bg-gray text-center footer-total">
+                        <td colspan="4"><strong>@lang('sale.total'):</strong></td>
+                        <td><span class="display_currency" id="footer_adjustment_total" data-currency_symbol="true"></span></td>
+                        <td><span class="display_currency" id="footer_total_recovered" data-currency_symbol="true"></span></td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tfoot>
         	</table>
             </div>
         </div>

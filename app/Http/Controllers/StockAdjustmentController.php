@@ -105,11 +105,11 @@ class StockAdjustmentController extends Controller
                 ->removeColumn('id')
                 ->editColumn(
                     'final_total',
-                    '<span class="display_currency" data-currency_symbol="true">{{$final_total}}</span>'
+                    '<span class="display_currency final-total" data-currency_symbol="true" data-orig-value="{{$final_total}}">{{$final_total}}</span>'
                 )
                 ->editColumn(
                     'total_amount_recovered',
-                    '<span class="display_currency" data-currency_symbol="true">{{$total_amount_recovered}}</span>'
+                    '<span class="display_currency total-recovered" data-currency_symbol="true" data-orig-value="{{$total_amount_recovered}}">{{$total_amount_recovered}}</span>'
                 )
                 ->editColumn('transaction_date', '{{@format_date($transaction_date)}}')
                 ->editColumn('adjustment_type', function ($row) {

@@ -233,6 +233,80 @@
         </div>
     </div>
 
+    <div class="row">
+        <div class="col-md-8 col-xs-12">
+            <div class="box box-solid">
+                <div class="box-header with-border" style="padding:6px 10px;">
+                    <h3 class="box-title" style="font-size:14px;">How Net Profit Is Calculated</h3>
+                </div>
+                <div class="box-body" style="padding:6px 10px;">
+                    <table class="table table-condensed" style="font-size:12px;margin-bottom:0;">
+                        <tr>
+                            <td class="text-center" style="width:24px;"></td>
+                            <td>Total Sell <small class="text-muted">(All final sales in the period)</small></td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="total_sell"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center" style="width:24px;">−</td>
+                            <td>Sell Return <small class="text-muted">(Amount of returns dated in the period)</small></td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="total_sell_return"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr style="font-weight:bold;background:#f5f5f5;">
+                            <td class="text-center" style="width:24px;">=</td>
+                            <td>Net Sales</td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="calc_net_sales"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center" style="width:24px;"></td>
+                            <td>Total Cost For Sale <small class="text-muted">(Quantity sold × current purchase price)</small></td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="total_cost"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center" style="width:24px;">−</td>
+                            <td>Cost Of Returned Goods <small class="text-muted">(Returned goods are back in stock)</small></td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="total_sell_return_cost"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr style="font-weight:bold;background:#f5f5f5;">
+                            <td class="text-center" style="width:24px;">=</td>
+                            <td>Net Cost Of Sales</td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="calc_net_cost"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr style="font-weight:bold;background:#f5f5f5;">
+                            <td class="text-center" style="width:24px;">=</td>
+                            <td>Gross Profit <small class="text-muted">(Net Sales − Net Cost Of Sales)</small></td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="calc_gross_profit"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center" style="width:24px;">−</td>
+                            <td>Total Expense <small class="text-muted">(Paid expenses + shipping charges on sales)</small></td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="total_expense"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center" style="width:24px;">−</td>
+                            <td>Transfer Shipping Charges <small class="text-muted">(Shipping on stock transfers)</small></td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="total_transfer_shipping_charges"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center" style="width:24px;">−</td>
+                            <td>Stock Adjustment <small class="text-muted">(Value of adjusted stock)</small></td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="total_adjustment"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center" style="width:24px;">+</td>
+                            <td>Stock Recovered <small class="text-muted">(Amount recovered on stock adjustments)</small></td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="total_recovered"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                        <tr style="font-weight:bold;background:#f5f5f5;">
+                            <td class="text-center" style="width:24px;">=</td>
+                            <td>Net Profit</td>
+                            <td class="text-right" style="white-space:nowrap;"><span class="net_profit"><i class="fa fa-refresh fa-spin fa-fw"></i></span></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="row no-print">
         <div class="col-sm-12">
             <button type="button" class="btn btn-primary pull-right" 

@@ -1365,7 +1365,7 @@ function updateProfitLoss(){
     var data = { start_date: start, end_date: end, location_id: location_id  };
     
     var loader = __fa_awesome();
-    $(' .total_internal_received, .total_internal_balance, .total_invoice_due, .total_due_payment, .total_cost, .opening_stock, .total_transfer_shipping_charges, .closing_stock, .total_sell, .total_purchase, .total_expense, .net_profit, .total_adjustment, .total_recovered, .total_sell_discount, .total_purchase_discount, .total_purchase_return, .total_sell_return, .total_sell_return_cost').html(loader);
+    $(' .total_internal_received, .total_internal_balance, .total_invoice_due, .total_due_payment, .total_cost, .opening_stock, .total_transfer_shipping_charges, .closing_stock, .total_sell, .total_purchase, .total_expense, .net_profit, .total_adjustment, .total_recovered, .total_sell_discount, .total_purchase_discount, .total_purchase_return, .total_sell_return, .total_sell_return_cost, .calc_net_sales, .calc_net_cost, .calc_gross_profit').html(loader);
 
     $.ajax({
         method: "GET",
@@ -1393,6 +1393,11 @@ function updateProfitLoss(){
             $('.total_internal_expense').html(__currency_trans_from_en( data.total_internal_expense, true ));
             $('.total_internal_received').html(__currency_trans_from_en( data.total_internal_received, true ));
             $('.total_internal_balance').html(__currency_trans_from_en( data.total_internal_balance, true ));
+            var net_sales = data.total_sell - data.total_sell_return;
+            var net_cost = data.total_cost - data.total_sell_return_cost;
+            $('.calc_net_sales').html(__currency_trans_from_en( net_sales, true ));
+            $('.calc_net_cost').html(__currency_trans_from_en( net_cost, true ));
+            $('.calc_gross_profit').html(__currency_trans_from_en( net_sales - net_cost, true ));
             __highlight(data.net_profit, $('.net_profit'));
         }
     });

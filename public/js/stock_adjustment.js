@@ -146,7 +146,10 @@ $(document).ready( function () {
             { data: 'action', name: 'action'}
         ],
         "fnDrawCallback": function (oSettings) {
-            __currency_convert_recursively($('#purchase_table'));
+            var table = $('#stock_adjustment_table');
+            $('#footer_adjustment_total').text(sum_table_col(table, 'final-total'));
+            $('#footer_total_recovered').text(sum_table_col(table, 'total-recovered'));
+            __currency_convert_recursively(table);
         }
     });
     var detailRows = [];
