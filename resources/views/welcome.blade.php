@@ -5,6 +5,7 @@
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{{ config('app.name', 'ultimatePOS') }}</title>
+        <link rel="icon" type="image/svg+xml" href="{{ asset('img/favicon.svg') }}">
         <link href="https://fonts.googleapis.com/css?family=Poppins:300,400,600,700" rel="stylesheet" type="text/css">
         <style>
             *{box-sizing:border-box}

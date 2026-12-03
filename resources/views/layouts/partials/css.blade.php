@@ -1,3 +1,6 @@
+<!-- Favicon -->
+<link rel="icon" type="image/svg+xml" href="{{ asset('img/favicon.svg?v='.$asset_v) }}">
+
 <link rel="stylesheet" href="{{ asset('AdminLTE/plugins/pace/pace.css?v='.$asset_v) }}">
 
 <!-- Font Awesome -->
