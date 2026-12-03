@@ -351,6 +351,7 @@
               @can('profit_loss_report.view')
                 <li class="{{ $request->segment(2) == 'profit-loss' ? 'active' : '' }}" ><a href="{{action('ReportController@getProfitLoss')}}"><i class="fa fa-money"></i>@lang('report.profit_loss')</a></li>
                 <li class="{{ $request->segment(2) == 'new-profit-loss' ? 'active' : '' }}" ><a href="{{action('ReportController@newProfitLoss')}}"><i class="fa fa-money"></i>Overall @lang('report.profit_loss')</a></li>
+                <li class="{{ $request->segment(2) == 'income-expenditure' ? 'active' : '' }}" ><a href="{{action('ReportController@incomeExpenditure')}}"><i class="fa fa-money"></i>Income &amp; Expenditure</a></li>
               @endcan
 
               @can('purchase_n_sell_report.view')

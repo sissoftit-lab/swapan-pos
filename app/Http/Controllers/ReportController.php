@@ -594,6 +594,234 @@ class ReportController extends Controller
     }
     
     
+     public function incomeExpenditure(Request $request)
+    {
+        if (!auth()->user()->can('profit_loss_report.view')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $business_id = $request->session()->get('user.business_id');
+
+        if (!$request->ajax()) {
+            $business_locations = BusinessLocation::forDropdown($business_id, true);
+            //First real location, skipping the "All locations" entry
+            $first_location = $business_locations->keys()->filter()->first();
+            return view('report.income_expenditure', compact('business_locations', 'first_location'));
+        }
+
+        $start = \Carbon::parse($request->get('start_date'))->format('Y-m-d');
+        $end = \Carbon::parse($request->get('end_date'))->format('Y-m-d');
+        $location_id = $request->get('location_id');
+
+        $data = $this->cashFlow($business_id, $start, $end, $location_id);
+        $data['opening_cash'] = $this->cashBefore($business_id, $start, $location_id);
+
+        $data['total_income'] += $data['opening_cash'];
+        $data['cash_in_hand'] = $data['total_income'] - $data['total_spending'];
+
+        $data['cost_of_sales'] = $this->transactionUtil->getCostTotals($business_id, $start, $end, $location_id)
+            - $this->transactionUtil->getSellReturnCostTotals($business_id, $start, $end, $location_id);
+        $data['actual_profit'] = $data['total_sales'] - $data['cost_of_sales'];
+        $data['profit_percent'] = $data['total_sales'] != 0 ? $data['actual_profit'] / $data['total_sales'] * 100 : 0;
+
+        //Averages only count days up to today
+        $last_day = min($end, \Carbon::today()->format('Y-m-d'));
+        $days = $last_day < $start ? 1 : \Carbon::parse($start)->diffInDays(\Carbon::parse($last_day)) + 1;
+        $data['avg_sales'] = $data['total_sales'] / $days;
+        $data['avg_purchase'] = $data['total_purchase'] / $days;
+        $data['avg_expense'] = $data['total_expense'] / $days;
+
+        $data['due_balance'] = $data['sales_due_paid'] - $data['sales_due'];
+
+        $adjustment = $this->transactionUtil->getTotalStockAdjustment($business_id, $start, $end, $location_id);
+        $data['stock_adjustment'] = (float) $adjustment->total_adjustment;
+        $data['stock_recovered'] = (float) $adjustment->total_recovered;
+        $data['adjustment_balance'] = $data['stock_recovered'] - $data['stock_adjustment'];
+
+        $data['net_profit'] = $data['actual_profit'] - $data['total_expense'] + $data['adjustment_balance'];
+
+        list($data['previous_stock'], $data['closing_stock']) = $this->stockValues($business_id, $start, $end, $location_id);
+        $data['stock_improvement'] = $data['closing_stock'] - $data['previous_stock'];
+
+        return $data;
+    }
+
+    /**
+     * Cash carried forward: everything received minus everything spent before the date
+     */
+    private function cashBefore($business_id, $date, $location_id)
+    {
+        $before = $date . ' 00:00:00';
+        $permitted_locations = auth()->user()->permitted_locations();
+
+        $transactions = function () use ($business_id, $location_id, $permitted_locations) {
+            $query = DB::table('transactions as t')->where('t.business_id', $business_id);
+            if ($permitted_locations != 'all') {
+                $query->whereIn('t.location_id', $permitted_locations);
+            }
+            if (!empty($location_id)) {
+                $query->where('t.location_id', $location_id);
+            }
+            return $query;
+        };
+
+        //Money received on sales minus money paid on purchases
+        $payments = (float) $transactions()
+            ->join('transaction_payments as tp', 'tp.transaction_id', '=', 't.id')
+            ->leftJoin('contacts as c', 'c.id', '=', 't.contact_id')
+            ->whereIn('t.type', ['sell', 'purchase', 'opening_balance'])
+            ->where('tp.paid_on', '<', $before)
+            ->selectRaw("SUM(IF(tp.is_return = 1, -1, 1) * tp.amount * CASE
+                    WHEN t.type = 'sell' AND t.status = 'final' AND t.transaction_date < ? THEN 1
+                    WHEN t.type = 'purchase' AND t.transaction_date < ? THEN -1
+                    WHEN t.type = 'opening_balance' AND c.type IN ('customer', 'both') THEN 1
+                    WHEN t.type = 'opening_balance' AND c.type = 'supplier' THEN -1
+                    ELSE 0 END) as v", [$before, $before])
+            ->value('v');
+
+        //Returns and paid expenses
+        $others = (float) $transactions()
+            ->whereIn('t.type', ['sell_return', 'purchase_return', 'expense'])
+            ->where('t.transaction_date', '<', $before)
+            ->selectRaw("SUM(CASE
+                    WHEN t.type = 'purchase_return' THEN t.final_total
+                    WHEN t.type = 'sell_return' OR t.payment_status = 'paid' THEN -t.final_total
+                    ELSE 0 END) as v")
+            ->value('v');
+
+        return $payments + $others;
+    }
+
+    /**
+     * Stock value before the start date and at the end date, read in one pass
+     *
+     * @return array [previous, closing]
+     */
+    private function stockValues($business_id, $start, $end, $location_id)
+    {
+        $from = $start . ' 00:00:00';
+        $to = \Carbon::parse($end)->addDay()->format('Y-m-d 00:00:00');
+        $permitted_locations = auth()->user()->permitted_locations();
+        $unit_cost = '(pl.purchase_price + COALESCE(pl.item_tax, 0))';
+
+        $purchase_lines = function () use ($business_id, $location_id, $permitted_locations, $to) {
+            $query = DB::table('purchase_lines as pl')
+                ->join('transactions as purchase', 'pl.transaction_id', '=', 'purchase.id')
+                ->where('purchase.business_id', $business_id)
+                ->where('purchase.transaction_date', '<', $to);
+            if ($permitted_locations != 'all') {
+                $query->whereIn('purchase.location_id', $permitted_locations);
+            }
+            if (!empty($location_id)) {
+                $query->where('purchase.location_id', $location_id);
+            }
+            return $query;
+        };
+
+        $purchased = $purchase_lines()
+            ->selectRaw(
+                "COALESCE(SUM(IF(purchase.transaction_date < ?, pl.quantity * $unit_cost, 0)), 0) as previous,
+                COALESCE(SUM(pl.quantity * $unit_cost), 0) as closing",
+                [$from]
+            )
+            ->first();
+
+        $sold = $purchase_lines()
+            ->join('transaction_sell_lines_purchase_lines as tspl', 'tspl.purchase_line_id', '=', 'pl.id')
+            ->join('transaction_sell_lines as tsl', 'tspl.sell_line_id', '=', 'tsl.id')
+            ->join('transactions as sale', 'tsl.transaction_id', '=', 'sale.id')
+            ->where('sale.transaction_date', '<', $to)
+            ->selectRaw(
+                "COALESCE(SUM(IF(purchase.transaction_date < ? AND sale.transaction_date < ?,
+                    (tspl.quantity - tspl.qty_returned) * $unit_cost, 0)), 0) as previous,
+                COALESCE(SUM((tspl.quantity - tspl.qty_returned) * $unit_cost), 0) as closing",
+                [$from, $from]
+            )
+            ->first();
+
+        return [$purchased->previous - $sold->previous, $purchased->closing - $sold->closing];
+    }
+
+    /**
+     * Cash income and spending between two dates
+     */
+    private function cashFlow($business_id, $start, $end, $location_id)
+    {
+        $from = $start . ' 00:00:00';
+        $to = \Carbon::parse($end)->addDay()->format('Y-m-d 00:00:00');
+        $permitted_locations = auth()->user()->permitted_locations();
+
+        $transactions = function () use ($business_id, $location_id, $permitted_locations) {
+            $query = DB::table('transactions as t')->where('t.business_id', $business_id);
+            if ($permitted_locations != 'all') {
+                $query->whereIn('t.location_id', $permitted_locations);
+            }
+            if (!empty($location_id)) {
+                $query->where('t.location_id', $location_id);
+            }
+            return $query;
+        };
+
+        $in_period = function ($type) use ($transactions, $from, $to) {
+            $query = $transactions()->where('t.type', $type)
+                ->where('t.transaction_date', '>=', $from)
+                ->where('t.transaction_date', '<', $to);
+            if ($type == 'sell') {
+                $query->where('t.status', 'final');
+            }
+            return $query;
+        };
+
+        $paid_sum = DB::raw('IF(tp.is_return = 1, -1 * tp.amount, tp.amount)');
+
+        //Total, and the part of it still unpaid at the end of the period
+        $totals = function ($type) use ($in_period, $paid_sum, $to) {
+            $total = (float) $in_period($type)->sum('t.final_total');
+            $paid = (float) $in_period($type)
+                ->join('transaction_payments as tp', 'tp.transaction_id', '=', 't.id')
+                ->where('tp.paid_on', '<', $to)
+                ->sum($paid_sum);
+            return [$total, $total - $paid];
+        };
+
+        //Payments made in this period against dues from before it (including contact opening balances)
+        $old_due_paid = function ($type, $contact_types) use ($transactions, $from, $to, $paid_sum) {
+            return (float) $transactions()
+                ->join('transaction_payments as tp', 'tp.transaction_id', '=', 't.id')
+                ->leftJoin('contacts as c', 'c.id', '=', 't.contact_id')
+                ->where('tp.paid_on', '>=', $from)
+                ->where('tp.paid_on', '<', $to)
+                ->where(function ($q) use ($type, $contact_types, $from) {
+                    $q->where(function ($q) use ($type, $from) {
+                        $q->where('t.type', $type)->where('t.transaction_date', '<', $from);
+                        if ($type == 'sell') {
+                            $q->where('t.status', 'final');
+                        }
+                    })->orWhere(function ($q) use ($contact_types) {
+                        $q->where('t.type', 'opening_balance')->whereIn('c.type', $contact_types);
+                    });
+                })
+                ->sum($paid_sum);
+        };
+
+        list($sales, $sales_due) = $totals('sell');
+        list($purchase, $purchase_due) = $totals('purchase');
+
+        $data['total_sales'] = $sales - (float) $in_period('sell_return')->sum('t.final_total');
+        $data['sales_due'] = $sales_due;
+        $data['sales_due_paid'] = $old_due_paid('sell', ['customer', 'both']);
+        $data['total_purchase'] = $purchase - (float) $in_period('purchase_return')->sum('t.final_total');
+        $data['purchase_due'] = $purchase_due;
+        $data['purchase_due_paid'] = $old_due_paid('purchase', ['supplier']);
+        $data['total_expense'] = (float) $in_period('expense')->where('t.payment_status', 'paid')->sum('t.final_total');
+
+        $data['total_income'] = $data['total_sales'] + $data['sales_due_paid'] + $data['purchase_due'];
+        $data['total_spending'] = $data['total_purchase'] + $data['purchase_due_paid']
+            + $data['sales_due'] + $data['total_expense'];
+
+        return $data;
+    }
+
      public function newProfitLoss(Request $request)
     {
         if (!auth()->user()->can('profit_loss_report.view')) {
