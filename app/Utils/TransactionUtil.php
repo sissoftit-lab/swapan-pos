@@ -1501,6 +1501,25 @@ class TransactionUtil extends Util
     }
 
     /**
+     * Filters a datetime column by whole days. Compares the bare column
+     * (no DATE() wrapper) so that its index can be used.
+     *
+     * @param object $query
+     * @param string $column
+     * @param string|null $start_date
+     * @param string $end_date
+     *
+     * @return void
+     */
+    private function whereDateRange($query, $column, $start_date, $end_date)
+    {
+        if (!empty($start_date)) {
+            $query->where($column, '>=', \Carbon::parse($start_date)->format('Y-m-d 00:00:00'));
+        }
+        $query->where($column, '<', \Carbon::parse($end_date)->addDay()->format('Y-m-d 00:00:00'));
+    }
+
+    /**
      * Gives the total purchase amount for a business within the date range passed
      *
      * @param int $business_id
@@ -1510,16 +1529,8 @@ class TransactionUtil extends Util
      */
     public function getPurchaseTotals($business_id, $start_date = null, $end_date = null, $location_id = null)
     {
-        $query = Transaction::where('business_id', $business_id)
-                        ->where('type', 'purchase')
-                        ->select(
-                            'final_total',
-                            DB::raw("(final_total - tax_amount) as total_exc_tax"),
-                            DB::raw("SUM((SELECT SUM(tp.amount) FROM transaction_payments as tp WHERE tp.transaction_id=transactions.id)) as total_paid"),
-                            DB::raw('SUM(total_before_tax) as total_before_tax'),
-                            DB::raw('SUM(shipping_charges) as shipping_charges')
-                        )
-                        ->groupBy('transactions.id');
+        $query = Transaction::where('transactions.business_id', $business_id)
+                        ->where('transactions.type', 'purchase');
         
         //Check for permitted locations of a user
         $permitted_locations = auth()->user()->permitted_locations();
@@ -1528,11 +1539,11 @@ class TransactionUtil extends Util
         }
 
         if (!empty($start_date) && !empty($end_date)) {
-            $query->whereBetween(DB::raw('date(transaction_date)'), [$start_date, $end_date]);
+            $this->whereDateRange($query, 'transactions.transaction_date', $start_date, $end_date);
         }
 
         if (empty($start_date) && !empty($end_date)) {
-            $query->whereDate('transaction_date', '<=', $end_date);
+            $this->whereDateRange($query, 'transactions.transaction_date', null, $end_date);
         }
 
         //Filter by the location
@@ -1540,15 +1551,22 @@ class TransactionUtil extends Util
             $query->where('transactions.location_id', $location_id);
         }
 
-        $purchase_details = $query->get();
+        //Summed separately, as joining payments would repeat the transaction amounts
+        $total_paid = (float) (clone $query)
+                        ->join('transaction_payments as tp', 'tp.transaction_id', '=', 'transactions.id')
+                        ->sum('tp.amount');
 
-        $output['total_purchase_inc_tax'] = $purchase_details->sum('final_total');
-        $output['shipping_charges'] = $purchase_details->sum('shipping_charges');
-        $output['total_purchase_exc_tax'] = $purchase_details->sum('total_before_tax');
-        $output['purchase_due'] = $purchase_details->sum('final_total') -
-                                    $purchase_details->sum('total_paid');
-                                    
-        $output['purchase_paid'] = $purchase_details->sum('total_paid');
+        $totals = $query->toBase()->selectRaw(
+            'SUM(final_total) as final_total,
+            SUM(total_before_tax) as total_before_tax,
+            SUM(shipping_charges) as shipping_charges'
+        )->first();
+
+        $output['total_purchase_inc_tax'] = (float) $totals->final_total;
+        $output['shipping_charges'] = (float) $totals->shipping_charges;
+        $output['total_purchase_exc_tax'] = (float) $totals->total_before_tax;
+        $output['purchase_due'] = round($totals->final_total - $total_paid, 2);
+        $output['purchase_paid'] = $total_paid;
 
         return $output;
     }
@@ -1565,16 +1583,7 @@ class TransactionUtil extends Util
     {
         $query = Transaction::where('transactions.business_id', $business_id)
                     ->where('transactions.type', 'sell')
-                    ->where('transactions.status', 'final')
-                    ->select(
-                        'transactions.id',
-                        'final_total',
-                        DB::raw("(final_total - tax_amount) as total_exc_tax"),
-                        DB::raw('(SELECT SUM(IF(tp.is_return = 1, -1*tp.amount, tp.amount)) FROM transaction_payments as tp WHERE tp.transaction_id = transactions.id) as total_paid'),
-                        DB::raw('SUM(total_before_tax) as total_before_tax'),
-                        'shipping_charges'
-                    )
-                    ->groupBy('transactions.id');
+                    ->where('transactions.status', 'final');
 
         //Check for permitted locations of a user
         
@@ -1584,11 +1593,11 @@ class TransactionUtil extends Util
         }
 
         if (!empty($start_date) && !empty($end_date)) {
-            $query->whereBetween(DB::raw('date(transaction_date)'), [$start_date, $end_date]);
+            $this->whereDateRange($query, 'transactions.transaction_date', $start_date, $end_date);
         }
 
         if (empty($start_date) && !empty($end_date)) {
-            $query->whereDate('transaction_date', '<=', $end_date);
+            $this->whereDateRange($query, 'transactions.transaction_date', null, $end_date);
         }
 
         //Filter by the location
@@ -1600,7 +1609,16 @@ class TransactionUtil extends Util
             $query->where('transactions.created_by', $created_by);
         }
 
-        $sell_details = $query->get();
+        //Summed separately, as joining payments would repeat the transaction amounts
+        $total_paid = (float) (clone $query)
+                        ->join('transaction_payments as tp', 'tp.transaction_id', '=', 'transactions.id')
+                        ->sum(DB::raw('IF(tp.is_return = 1, -1*tp.amount, tp.amount)'));
+
+        $totals = $query->toBase()->selectRaw(
+            'SUM(final_total) as final_total,
+            SUM(total_before_tax) as total_before_tax,
+            SUM(shipping_charges) as shipping_charges'
+        )->first();
         
         $due_query=DB::table('transaction_payments as tp')
                         ->join('contacts as c','c.id','tp.payment_for')
@@ -1609,17 +1627,16 @@ class TransactionUtil extends Util
                         ->where('c.type','customer');
                 
                         if (!empty($start_date) && !empty($end_date)) {
-                            $due_query->whereBetween(DB::raw('date(paid_on)'), [$start_date, $end_date]);
+                            $this->whereDateRange($due_query, 'tp.paid_on', $start_date, $end_date);
                         }
                         
-        $due_payments=$due_query->get()->sum('amount');
+        $due_payments=(float) $due_query->sum('tp.amount');
 
-        $output['total_sell_inc_tax'] = $sell_details->sum('final_total');
-        //$output['total_sell_exc_tax'] = $sell_details->sum('total_exc_tax');
-        $output['total_sell_exc_tax'] = $sell_details->sum('total_before_tax');
-        $output['invoice_due'] = $sell_details->sum('final_total') - $sell_details->sum('total_paid');
-        $output['invoice_paid'] = $sell_details->sum('total_paid');
-        $output['total_shipping_charges'] = $sell_details->sum('shipping_charges');
+        $output['total_sell_inc_tax'] = (float) $totals->final_total;
+        $output['total_sell_exc_tax'] = (float) $totals->total_before_tax;
+        $output['invoice_due'] = round($totals->final_total - $total_paid, 2);
+        $output['invoice_paid'] = $total_paid;
+        $output['total_shipping_charges'] = (float) $totals->shipping_charges;
         $output['due_payments'] = $due_payments;
 
         return $output;
@@ -1648,9 +1665,9 @@ class TransactionUtil extends Util
        $query= DB::table('transaction_sell_lines as tsl')
             ->join('transactions as t','t.id','tsl.transaction_id')
             ->join('variations as v','v.id','tsl.variation_id')
+            ->where('t.business_id', $business_id)
             ->where('t.type','sell')
-            ->where('t.status','final')
-            ->select('tsl.id',DB::raw("((tsl.quantity) *v.default_purchase_price) as total_cost"));
+            ->where('t.status','final');
         //Check for permitted locations of a user
         $permitted_locations = auth()->user()->permitted_locations();
         if ($permitted_locations != 'all') {
@@ -1658,10 +1675,8 @@ class TransactionUtil extends Util
         }
 
         if (!empty($start_date) && !empty($end_date)) {
-            $query->whereBetween('t.transaction_date', [$start_date.' 00:00:00', $end_date.' 23:59:00']);
+            $this->whereDateRange($query, 't.transaction_date', $start_date, $end_date);
         }
-
-
 
         //Filter by the location
         if (!empty($location_id)) {
@@ -1672,10 +1687,45 @@ class TransactionUtil extends Util
             $query->where('t.created_by', $created_by);
         }
         
-        $cost_details = $query->get();
+        return (float) $query->sum(DB::raw('tsl.quantity * v.default_purchase_price'));
+    }
 
-        $output = $cost_details->sum('total_cost');
-        return $output;
+    /**
+     * Gives the cost of goods that customers returned, by date of return.
+     * These goods go back into stock, so their cost is not a cost of sale.
+     *
+     * @param int $business_id
+     * @param string $start_date default null
+     * @param string $end_date default null
+     * @param int $location_id default null
+     *
+     * @return float
+     */
+    public function getSellReturnCostTotals($business_id, $start_date = null, $end_date = null, $location_id = null)
+    {
+        //Returned quantities are stored on the lines of the original sale
+        $query = DB::table('transactions as sr')
+            ->join('transaction_sell_lines as tsl', 'tsl.transaction_id', '=', 'sr.return_parent_id')
+            ->join('variations as v', 'v.id', '=', 'tsl.variation_id')
+            ->where('sr.business_id', $business_id)
+            ->where('sr.type', 'sell_return');
+
+        //Check for permitted locations of a user
+        $permitted_locations = auth()->user()->permitted_locations();
+        if ($permitted_locations != 'all') {
+            $query->whereIn('sr.location_id', $permitted_locations);
+        }
+
+        if (!empty($start_date) && !empty($end_date)) {
+            $this->whereDateRange($query, 'sr.transaction_date', $start_date, $end_date);
+        }
+
+        //Filter by the location
+        if (!empty($location_id)) {
+            $query->where('sr.location_id', $location_id);
+        }
+
+        return (float) $query->sum(DB::raw('tsl.quantity_returned * v.default_purchase_price'));
     }
 
     /**
@@ -2844,7 +2894,7 @@ class TransactionUtil extends Util
 
         //Date filter
         if (!empty($start_date) && !empty($end_date)) {
-            $query->whereBetween(DB::raw('date(transaction_date)'), [$start_date, $end_date]);
+            $this->whereDateRange($query, 'transactions.transaction_date', $start_date, $end_date);
         }
 
         //Check for permitted locations of a user
@@ -2889,15 +2939,13 @@ class TransactionUtil extends Util
             $q->whereIn('location_id', $permitted_locations);
         }
         if (!empty($start_date) && !empty($end_date)) {
-            $q->whereBetween(DB::raw('date(transaction_date)'), [$start_date, $end_date]);
+            $this->whereDateRange($q, 'transaction_date', $start_date, $end_date);
         }
         if (!empty($location_id)) {
             $q->where('location_id', $location_id);
         }
-        $expenses = $q->get();
-        $total_expense = $expenses->sum('final_total');
 
-        return $total_expense;
+        return (float) $q->sum('final_total');
     }
 
     /**
@@ -2927,7 +2975,7 @@ class TransactionUtil extends Util
             $q->whereIn('location_id', $permitted_locations);
         }
         if (!empty($start_date) && !empty($end_date)) {
-            $q->whereBetween(DB::raw('date(transaction_date)'), [$start_date, $end_date]);
+            $this->whereDateRange($q, 'transaction_date', $start_date, $end_date);
         }
         if (!empty($location_id)) {
             $q->where('location_id', $location_id);
@@ -3006,7 +3054,7 @@ class TransactionUtil extends Util
             $q->whereIn('location_id', $permitted_locations);
         }
         if (!empty($start_date) && !empty($end_date)) {
-            $q->whereBetween(DB::raw('date(transaction_date)'), [$start_date, $end_date]);
+            $this->whereDateRange($q, 'transaction_date', $start_date, $end_date);
         }
         if (!empty($location_id)) {
             $q->where('location_id', $location_id);
@@ -3295,11 +3343,7 @@ class TransactionUtil extends Util
     {
         $query = Transaction::where('business_id', $business_id)
                         ->where('type', 'purchase_return')
-                        ->select(
-                            'final_total',
-                            'total_before_tax'
-                        )
-                        ->groupBy('transactions.id');
+                        ->selectRaw('SUM(final_total) as final_total, SUM(total_before_tax) as total_before_tax');
         
         //Check for permitted locations of a user
         $permitted_locations = auth()->user()->permitted_locations();
@@ -3308,11 +3352,11 @@ class TransactionUtil extends Util
         }
 
         if (!empty($start_date) && !empty($end_date)) {
-            $query->whereBetween(DB::raw('date(transaction_date)'), [$start_date, $end_date]);
+            $this->whereDateRange($query, 'transactions.transaction_date', $start_date, $end_date);
         }
 
         if (empty($start_date) && !empty($end_date)) {
-            $query->whereDate('transaction_date', '<=', $end_date);
+            $this->whereDateRange($query, 'transactions.transaction_date', null, $end_date);
         }
 
         //Filter by the location
@@ -3320,10 +3364,10 @@ class TransactionUtil extends Util
             $query->where('transactions.location_id', $location_id);
         }
 
-        $purchase_return_details = $query->get();
+        $totals = $query->toBase()->first();
 
-        $output['total_purchase_return_inc_tax'] = $purchase_return_details->sum('final_total');
-        $output['total_purchase_return_exc_tax'] = $purchase_return_details->sum('total_before_tax');
+        $output['total_purchase_return_inc_tax'] = (float) $totals->final_total;
+        $output['total_purchase_return_exc_tax'] = (float) $totals->total_before_tax;
         
         return $output;
     }
@@ -3333,11 +3377,7 @@ class TransactionUtil extends Util
     {
         $query = Transaction::where('business_id', $business_id)
                         ->where('type', 'sell_return')
-                        ->select(
-                            'final_total',
-                            'total_before_tax'
-                        )
-                        ->groupBy('transactions.id');
+                        ->selectRaw('SUM(final_total) as final_total, SUM(total_before_tax) as total_before_tax');
         
         //Check for permitted locations of a user
         $permitted_locations = auth()->user()->permitted_locations();
@@ -3346,11 +3386,11 @@ class TransactionUtil extends Util
         }
 
         if (!empty($start_date) && !empty($end_date)) {
-            $query->whereBetween(DB::raw('date(transaction_date)'), [$start_date, $end_date]);
+            $this->whereDateRange($query, 'transactions.transaction_date', $start_date, $end_date);
         }
 
         if (empty($start_date) && !empty($end_date)) {
-            $query->whereDate('transaction_date', '<=', $end_date);
+            $this->whereDateRange($query, 'transactions.transaction_date', null, $end_date);
         }
 
         //Filter by the location
@@ -3358,10 +3398,10 @@ class TransactionUtil extends Util
             $query->where('transactions.location_id', $location_id);
         }
 
-        $sell_return_details = $query->get();
+        $totals = $query->toBase()->first();
 
-        $output['total_sell_return_inc_tax'] = $sell_return_details->sum('final_total');
-        $output['total_sell_return_exc_tax'] = $sell_return_details->sum('total_before_tax');
+        $output['total_sell_return_inc_tax'] = (float) $totals->final_total;
+        $output['total_sell_return_exc_tax'] = (float) $totals->total_before_tax;
         
         return $output;
     }

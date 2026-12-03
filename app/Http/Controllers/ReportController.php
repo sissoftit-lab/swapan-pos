@@ -508,6 +508,14 @@ class ReportController extends Controller
                 $start_date,
                 $end_date
             );
+            //Cost of the returned goods, which are back in stock
+            $sell_return_cost = $this->transactionUtil->getSellReturnCostTotals(
+                $business_id,
+                $start_date,
+                $end_date,
+                $location_id
+            );
+
             //Internal Banking
               $total_internal_balance = $this->transactionUtil->getTotalInternalBanking(
                 $business_id,
@@ -572,7 +580,12 @@ class ReportController extends Controller
             $data['total_internal_received'] = !empty($total_internal_balance['total_internal_received']) ? $total_internal_balance['total_internal_received'] : 0;
             $data['total_internal_balance'] = !empty($total_internal_balance['total_internal_balance']) ? $total_internal_balance['total_internal_balance'] : 0;
             
-            $data['net_profit'] = $data['total_sell'] -$data['total_cost'] - $data['total_expense']- $data['total_transfer_shipping_charges']- $data['total_adjustment'];
+            $data['total_sell_return_cost'] = $sell_return_cost;
+
+            $data['net_profit'] = $data['total_sell'] - $data['total_sell_return']
+                - ($data['total_cost'] - $data['total_sell_return_cost'])
+                - $data['total_expense'] - $data['total_transfer_shipping_charges']
+                - ($data['total_adjustment'] - $data['total_recovered']);
             return $data;
         }
 

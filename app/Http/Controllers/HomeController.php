@@ -169,6 +169,7 @@ class HomeController extends Controller
             $total_stock_adjustment = $this->transactionUtil->getTotalStockAdjustment($business_id,$start_date,$end_date);
             
             $data['total_adjustment'] = !empty($total_stock_adjustment->total_adjustment) ? $total_stock_adjustment->total_adjustment : 0;
+            $data['total_recovered'] = !empty($total_stock_adjustment->total_recovered) ? $total_stock_adjustment->total_recovered : 0;
             // Not computed by this endpoint; kept at 0 so the net profit formula below stays valid
             $data['total_transfer_shipping_charges'] = 0;
             $data['total_expense'] = !empty($total_expense) ? $total_expense : 0;
@@ -176,7 +177,14 @@ class HomeController extends Controller
             $data['total_sell'] = !empty($sell_details['total_sell_inc_tax']) ? $sell_details['total_sell_inc_tax'] : 0;
             
 
-            $data['net_profit'] = $data['total_sell'] -$data['total_cost'] - $data['total_expense']- $data['total_transfer_shipping_charges']- $data['total_adjustment'];
+            $sell_return = $this->transactionUtil->getTotalSellReturn($business_id, null, $start_date, $end_date);
+            $data['total_sell_return'] = $sell_return['total_sell_return_inc_tax'];
+            $data['total_sell_return_cost'] = $this->transactionUtil->getSellReturnCostTotals($business_id, $start_date, $end_date);
+
+            $data['net_profit'] = $data['total_sell'] - $data['total_sell_return']
+                - ($data['total_cost'] - $data['total_sell_return_cost'])
+                - $data['total_expense'] - $data['total_transfer_shipping_charges']
+                - ($data['total_adjustment'] - $data['total_recovered']);
             return $data;
         }
     }
@@ -265,17 +273,11 @@ class HomeController extends Controller
             ->sum('tp.amount');
 
         // Cost of goods sold
-        $cost_query = DB::table('transaction_sell_lines as tsl')
-            ->join('transactions as t', 't.id', 'tsl.transaction_id')
-            ->join('variations as v', 'v.id', 'tsl.variation_id')
-            ->where('t.business_id', $business_id)
-            ->where('t.type', 'sell')
-            ->where('t.status', 'final')
-            ->whereBetween('t.transaction_date', [$start . ' 00:00:00', $end . ' 23:59:00']);
-        if ($permitted_locations != 'all') {
-            $cost_query->whereIn('t.location_id', $permitted_locations);
-        }
-        $total_cost = $cost_query->sum(DB::raw('tsl.quantity * v.default_purchase_price'));
+        $total_cost = $this->transactionUtil->getCostTotals($business_id, $start, $end);
+
+        // Sell returns: the refund is lost income, but the goods are back in stock
+        $sell_return = $this->transactionUtil->getTotalSellReturn($business_id, null, $start, $end);
+        $sell_return_cost = $this->transactionUtil->getSellReturnCostTotals($business_id, $start, $end);
 
         // Expenses
         $expense_query = Transaction::where('transactions.business_id', $business_id)
@@ -285,10 +287,7 @@ class HomeController extends Controller
         $total_expense = $expense_query->sum('transactions.final_total');
 
         // Stock adjustments
-        $adjustment_query = Transaction::where('transactions.business_id', $business_id)
-            ->where('transactions.type', 'stock_adjustment');
-        $this->applyDashboardFilters($adjustment_query, $permitted_locations, $start, $end);
-        $total_adjustment = $adjustment_query->sum('transactions.final_total');
+        $adjustment = $this->transactionUtil->getTotalStockAdjustment($business_id, $start, $end);
 
         // Opening stock is taken as of the day before the range start
         $day_before_start = \Carbon::createFromFormat('Y-m-d', $start)->subDay()->format('Y-m-d');
@@ -298,7 +297,6 @@ class HomeController extends Controller
         $total_sell_inc_tax = (float) $sell->total_inc_tax;
         $total_cost = (float) $total_cost;
         $total_expense = (float) $total_expense;
-        $total_adjustment = (float) $total_adjustment;
 
         return [
             'total_purchase_inc_tax' => (float) $purchase->total_inc_tax,
@@ -307,7 +305,9 @@ class HomeController extends Controller
             'invoice_due' => (float) $sell->total_inc_tax - (float) $sell->total_paid,
             'due_payments' => (float) $due_payments,
             'total_expense' => $total_expense,
-            'net_profit' => $total_sell_inc_tax - $total_cost - $total_expense - $total_adjustment,
+            'net_profit' => $total_sell_inc_tax - $sell_return['total_sell_return_inc_tax']
+                - ($total_cost - $sell_return_cost) - $total_expense
+                - ($adjustment->total_adjustment - $adjustment->total_recovered),
             'opening_stock' => $opening_stock,
             'closing_stock' => $closing_stock,
         ];

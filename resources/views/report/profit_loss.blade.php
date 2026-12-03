@@ -186,6 +186,15 @@
                         
                         
                         <tr>
+                            <th>Cost Of Returned Goods:</th>
+                            <td>
+                                 <span class="total_sell_return_cost">
+                                    <i class="fa fa-refresh fa-spin fa-fw"></i>
+                                </span>
+                            </td>
+                        </tr>
+
+                        <tr>
                             <th>Total Balance Due:</th>
                             <td>
                                  <span class="total_invoice_due">
