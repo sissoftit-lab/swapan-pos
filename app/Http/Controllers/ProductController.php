@@ -978,6 +978,10 @@ class ProductController extends Controller
 
             $product = Product::create($product_details);
 
+            foreach ($request->file('images', []) as $img) {
+                ProductImage::create(['product_id' => $product->id, 'file' => $this->storeProductImage($img)]);
+            }
+
             if (empty(trim($request->input('sku')))) {
                 $sku = $this->productUtil->generateProductSku($product->id);
                 $product->sku = $sku;
