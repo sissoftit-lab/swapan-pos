@@ -83,6 +83,7 @@
             <tr><td>Total Purchase</td><td data-ie="total_purchase"></td></tr>
             <tr><td>Purchase Due Paid</td><td data-ie="purchase_due_paid"></td></tr>
             <tr><td>Total Due Sales</td><td data-ie="sales_due"></td></tr>
+            <tr><td>Total Sales Return</td><td data-ie="sales_return"></td></tr>
             <tr class="red"><td>Total Expense</td><td data-ie="total_expense"></td></tr>
             <tr class="bold"><td>Total Cash Spending</td><td data-ie="total_spending"></td></tr>
         </table>

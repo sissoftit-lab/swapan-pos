@@ -621,8 +621,9 @@ class ReportController extends Controller
 
         $data['cost_of_sales'] = $this->transactionUtil->getCostTotals($business_id, $start, $end, $location_id)
             - $this->transactionUtil->getSellReturnCostTotals($business_id, $start, $end, $location_id);
-        $data['actual_profit'] = $data['total_sales'] - $data['cost_of_sales'];
-        $data['profit_percent'] = $data['total_sales'] != 0 ? $data['actual_profit'] / $data['total_sales'] * 100 : 0;
+        $net_sales = $data['total_sales'] - $data['sales_return'];
+        $data['actual_profit'] = $net_sales - $data['cost_of_sales'];
+        $data['profit_percent'] = $net_sales != 0 ? $data['actual_profit'] / $net_sales * 100 : 0;
 
         //Averages only count days up to today
         $last_day = min($end, \Carbon::today()->format('Y-m-d'));
@@ -807,7 +808,8 @@ class ReportController extends Controller
         list($sales, $sales_due) = $totals('sell');
         list($purchase, $purchase_due) = $totals('purchase');
 
-        $data['total_sales'] = $sales - (float) $in_period('sell_return')->sum('t.final_total');
+        $data['total_sales'] = $sales;
+        $data['sales_return'] = (float) $in_period('sell_return')->sum('t.final_total');
         $data['sales_due'] = $sales_due;
         $data['sales_due_paid'] = $old_due_paid('sell', ['customer', 'both']);
         $data['total_purchase'] = $purchase - (float) $in_period('purchase_return')->sum('t.final_total');
@@ -817,7 +819,7 @@ class ReportController extends Controller
 
         $data['total_income'] = $data['total_sales'] + $data['sales_due_paid'] + $data['purchase_due'];
         $data['total_spending'] = $data['total_purchase'] + $data['purchase_due_paid']
-            + $data['sales_due'] + $data['total_expense'];
+            + $data['sales_due'] + $data['sales_return'] + $data['total_expense'];
 
         return $data;
     }
