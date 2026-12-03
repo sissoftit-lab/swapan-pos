@@ -622,7 +622,8 @@ class ReportController extends Controller
 
         $data = $this->cashFlow($business_id, $start, $end, $location_id);
 
-        $data['cash_in_hand'] = $data['total_income'] - $data['total_spending'];
+        //Fixed manual adjustment, added to cash in hand only
+        $data['cash_in_hand'] = $data['total_income'] - $data['total_spending'] + 3911153.16;
 
         $data['cost_of_sales'] = $this->transactionUtil->getCostTotals($business_id, $start, $end, $location_id)
             - $this->transactionUtil->getSellReturnCostTotals($business_id, $start, $end, $location_id);
