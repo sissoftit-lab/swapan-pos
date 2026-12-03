@@ -43,6 +43,7 @@
                 <option value="{{ $key }}" {{ (string) $key === (string) $first_location ? 'selected' : '' }}>{{ $value }}</option>
             @endforeach
         </select>
+        <input type="number" step="0.01" class="form-control input-sm" id="ie_adjust" value="3911153.16" title="Manual adjustment (minus from cash in hand)" style="width:120px;">
         <button type="button" class="btn btn-default btn-sm" onclick="window.print();"><i class="fa fa-print"></i> @lang('messages.print')</button>
         <button type="button" class="btn btn-success btn-sm" id="ie_excel" disabled><i class="fa fa-file-excel-o"></i> Excel</button>
     </div>
@@ -53,6 +54,7 @@
         <div class="ie-range">All Data (up to {{ \Carbon::today()->format(session('business.date_format', 'd-m-Y')) }})</div>
 
         <table>
+            <tr><td>Manual Adjustment (-)</td><td data-ie="manual_adjustment"></td></tr>
             <tr class="hero"><td>Current Cash In Hand</td><td data-ie="cash_in_hand"></td></tr>
         </table>
 
@@ -114,9 +116,10 @@
 @section('javascript')
 <script>
 $(function () {
-    var request;
+    var request, report;
 
     function load() {
+        report = null;
         $('[data-ie]').html('<i class="fa fa-refresh fa-spin"></i>');
         $('#ie_excel').prop('disabled', true);
         if (request) {
@@ -129,10 +132,8 @@ $(function () {
                 location_id: $('#ie_location').val()
             },
             success: function (data) {
-                $('[data-ie]').each(function () {
-                    var value = parseFloat(data[$(this).data('ie')]) || 0;
-                    $(this).text(value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-                });
+                report = data;
+                render();
                 $('#ie_excel').prop('disabled', false);
             },
             error: function (xhr, status) {
@@ -145,6 +146,24 @@ $(function () {
     }
 
     $('#ie_location').change(load);
+
+    //Fill the table; the manual adjustment only reduces cash in hand
+    function render() {
+        if (!report) {
+            return;
+        }
+        var adjustment = parseFloat($('#ie_adjust').val()) || 0;
+        var data = $.extend({}, report, {
+            manual_adjustment: adjustment,
+            cash_in_hand: report.cash_in_hand - adjustment
+        });
+        $('[data-ie]').each(function () {
+            var value = parseFloat(data[$(this).data('ie')]) || 0;
+            $(this).text(value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        });
+    }
+    $('#ie_adjust').on('input', render);
+
     //Excel opens an HTML table saved as .xls; styles have to be inline
     $('#ie_excel').click(function () {
         function cell(text, style, attrs) {
