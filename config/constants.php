@@ -36,7 +36,7 @@ return [
 
     'product_img_path' => 'img',
 
-    'image_size_limit' => '500000', //in Bytes
+    'image_size_limit' => '1000000', //in Bytes
 
     'enable_custom_payment_1' => true,
 
