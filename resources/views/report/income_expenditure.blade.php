@@ -105,7 +105,9 @@
         </table>
 
         <table>
-            <tr><td>Closing Stock</td><td data-ie="closing_stock"></td></tr>
+            <tr><td>This Month Stock</td><td data-ie="closing_stock"></td></tr>
+            <tr class="red"><td>Last Month Stock</td><td data-ie="previous_stock"></td></tr>
+            <tr class="bold navy"><td>Stock Improvement</td><td data-ie="stock_improvement"></td></tr>
         </table>
     </div>
 </section>

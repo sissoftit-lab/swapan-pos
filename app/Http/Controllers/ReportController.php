@@ -620,6 +620,48 @@ class ReportController extends Controller
         $start = \Carbon::parse($range->first_date ?: $today)->format('Y-m-d');
         $end = max($today, \Carbon::parse($range->last_date ?: $today)->format('Y-m-d'));
 
+        //Last month stock is the value at the end of last month
+        $month_start = \Carbon::today()->startOfMonth()->format('Y-m-d');
+
+        return $this->incomeExpenditureData($business_id, $location_id, $start, $end, $month_start);
+    }
+
+    /**
+     * Income & expenditure report filtered by date
+     */
+    public function incomeExpenditureByDate(Request $request)
+    {
+        if (!auth()->user()->can('profit_loss_report.view')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $business_id = $request->session()->get('user.business_id');
+
+        if (!$request->ajax()) {
+            $business_locations = BusinessLocation::forDropdown($business_id, true);
+            $first_location = $business_locations->keys()->filter()->first();
+            return view('report.income_expenditure_date', compact('business_locations', 'first_location'));
+        }
+
+        $location_id = $request->get('location_id');
+        $start = \Carbon::parse($request->get('start_date'))->format('Y-m-d');
+        $end = \Carbon::parse($request->get('end_date'))->format('Y-m-d');
+
+        $data = $this->incomeExpenditureData($business_id, $location_id, $start, $end, $start);
+
+        //Cash carried forward from before the start date
+        $data['opening_cash'] = $this->cashBefore($business_id, $start, $location_id);
+        $data['total_income'] += $data['opening_cash'];
+        $data['cash_in_hand'] += $data['opening_cash'];
+
+        return $data;
+    }
+
+    /**
+     * Report figures between two dates. Previous stock is the value before $stock_from.
+     */
+    private function incomeExpenditureData($business_id, $location_id, $start, $end, $stock_from)
+    {
         $data = $this->cashFlow($business_id, $start, $end, $location_id);
 
         //Fixed manual adjustment, added to cash in hand only
@@ -647,9 +689,56 @@ class ReportController extends Controller
 
         $data['net_profit'] = $data['actual_profit'] - $data['total_expense'] + $data['adjustment_balance'];
 
-        list(, $data['closing_stock']) = $this->stockValues($business_id, $start, $end, $location_id);
+        list($data['previous_stock'], $data['closing_stock']) = $this->stockValues($business_id, $stock_from, $end, $location_id);
+        $data['stock_improvement'] = $data['previous_stock'] - $data['closing_stock'];
 
         return $data;
+    }
+
+    /**
+     * Cash carried forward: everything received minus everything spent before the date
+     */
+    private function cashBefore($business_id, $date, $location_id)
+    {
+        $before = $date . ' 00:00:00';
+        $permitted_locations = auth()->user()->permitted_locations();
+
+        $transactions = function () use ($business_id, $location_id, $permitted_locations) {
+            $query = DB::table('transactions as t')->where('t.business_id', $business_id);
+            if ($permitted_locations != 'all') {
+                $query->whereIn('t.location_id', $permitted_locations);
+            }
+            if (!empty($location_id)) {
+                $query->where('t.location_id', $location_id);
+            }
+            return $query;
+        };
+
+        //Money received on sales minus money paid on purchases
+        $payments = (float) $transactions()
+            ->join('transaction_payments as tp', 'tp.transaction_id', '=', 't.id')
+            ->leftJoin('contacts as c', 'c.id', '=', 't.contact_id')
+            ->whereIn('t.type', ['sell', 'purchase', 'opening_balance'])
+            ->where('tp.paid_on', '<', $before)
+            ->selectRaw("SUM(IF(tp.is_return = 1, -1, 1) * tp.amount * CASE
+                    WHEN t.type = 'sell' AND t.status = 'final' AND t.transaction_date < ? THEN 1
+                    WHEN t.type = 'purchase' AND t.transaction_date < ? THEN -1
+                    WHEN t.type = 'opening_balance' AND c.type IN ('customer', 'both') THEN 1
+                    WHEN t.type = 'opening_balance' AND c.type = 'supplier' THEN -1
+                    ELSE 0 END) as v", [$before, $before])
+            ->value('v');
+
+        //Returns and paid expenses
+        $others = (float) $transactions()
+            ->whereIn('t.type', ['sell_return', 'purchase_return', 'expense'])
+            ->where('t.transaction_date', '<', $before)
+            ->selectRaw("SUM(CASE
+                    WHEN t.type = 'purchase_return' THEN t.final_total
+                    WHEN t.type = 'sell_return' OR t.payment_status = 'paid' THEN -t.final_total
+                    ELSE 0 END) as v")
+            ->value('v');
+
+        return $payments + $others;
     }
 
     /**

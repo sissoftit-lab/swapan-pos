@@ -260,6 +260,7 @@ Route::middleware(['auth', 'SetSessionData', 'language', 'timezone'])->group(fun
     Route::get('/reports/profit-loss', [ReportController::class, 'getProfitLoss']);
     Route::get('/reports/new-profit-loss', [ReportController::class, 'newProfitLoss']);
     Route::get('/reports/income-expenditure', [ReportController::class, 'incomeExpenditure']);
+    Route::get('/reports/income-expenditure-date', [ReportController::class, 'incomeExpenditureByDate']);
     Route::get('/reports/get-opening-stock', [ReportController::class, 'getOpeningStock']);
     Route::get('/reports/purchase-sell', [ReportController::class, 'getPurchaseSell']);
     
