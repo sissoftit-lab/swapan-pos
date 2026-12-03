@@ -158,26 +158,20 @@ class ContactController extends Controller
 
         $business_id = request()->session()->get('user.business_id');
 
-        $contact = Contact::leftjoin('transactions AS t', 'contacts.id', '=', 't.contact_id')
-                    ->leftjoin('customer_groups AS cg', 'contacts.customer_group_id', '=', 'cg.id')
+        //Totals are not joined here: they are loaded only for the rows of the current page
+        $contact = Contact::leftjoin('customer_groups AS cg', 'contacts.customer_group_id', '=', 'cg.id')
                     ->where('contacts.business_id', $business_id)
                     ->onlyCustomers()
-                    ->addSelect(['contacts.contact_id', 'contacts.name', 'cg.name as customer_group', 'city', 'state', 'country', 'landmark', 'mobile', 'balance','contacts.id', 'is_default',
-                        DB::raw("SUM(IF(t.type = 'sell' AND t.status = 'final', final_total, 0)) as total_invoice"),
-                        
-                        DB::raw("SUM(IF(t.type = 'sell' AND t.status = 'final', (SELECT SUM(IF(is_return = 1,-1*amount,amount)) FROM transaction_payments WHERE transaction_payments.transaction_id=t.id), 0)) as invoice_received"),
-                        DB::raw("SUM(IF(t.type = 'sell' AND t.status = 'final', (SELECT SUM(IF(is_return = 1,-1*amount,amount)) FROM transaction_payments WHERE transaction_payments.transaction_id=t.id and transaction_payments.method='advance'), 0)) as advance_paid"),
-                        
-                        DB::raw("SUM(IF(t.type = 'sell_return', final_total, 0)) as total_sell_return"),
-                        DB::raw("SUM(IF(t.type = 'sell_return', (SELECT SUM(amount) FROM transaction_payments WHERE transaction_payments.transaction_id=t.id), 0)) as sell_return_paid"),
-                        DB::raw("SUM(IF(t.type = 'opening_balance', final_total, 0)) as opening_balance"),
-                        DB::raw("SUM(IF(t.type = 'opening_balance', (SELECT SUM(IF(is_return = 1,-1*amount,amount)) FROM transaction_payments WHERE transaction_payments.transaction_id=t.id), 0)) as opening_balance_paid"),
-                        DB::raw("SUM(IF(t.type = 'sell', (SELECT SUM(amount) FROM transaction_payments WHERE transaction_payments.transaction_id=t.id), 0)) as total_sale_paid"),
-                        ])
-                    // ->orderBy('total_invoice', 'desc')
-                    ->groupBy('contacts.id');
+                    ->select(['contacts.contact_id', 'contacts.name', 'cg.name as customer_group', 'city', 'state', 'country', 'landmark', 'mobile', 'balance', 'contacts.id', 'is_default'])
+                    ->afterQuery(function ($contacts) {
+                        $this->appendCustomerTotals($contacts);
+                    });
 
         return Datatables::of($contact)
+            ->orderColumn('total_sale', $this->customerTotalOrderSql('sale') . ' $1')
+            ->orderColumn('total_sale_paid', $this->customerTotalOrderSql('paid') . ' $1')
+            ->orderColumn('due', '(' . $this->customerTotalOrderSql('sale') . ' - ' . $this->customerTotalOrderSql('paid') . ') $1')
+            ->orderColumn('return_due', $this->customerTotalOrderSql('return_due') . ' $1')
             ->editColumn(
                 'landmark',
                 '{{implode(", ", array_filter([$landmark, $city, $state, $country]))}}'
@@ -228,6 +222,77 @@ class ContactController extends Controller
             ->addIndexColumn()
             ->rawColumns(['action','return_due','due','total_sale_paid','total_sale', 'balance'])
             ->make(true);
+    }
+
+    /**
+     * Sets sale, return and opening balance totals on the given customers
+     * using two grouped queries.
+     *
+     * @param  \Illuminate\Support\Collection  $contacts
+     * @return void
+     */
+    private function appendCustomerTotals($contacts)
+    {
+        $ids = $contacts->pluck('id')->all();
+
+        $invoices = DB::table('transactions AS t')
+            ->whereIn('t.contact_id', $ids)
+            ->whereIn('t.type', ['sell', 'sell_return', 'opening_balance'])
+            ->select('t.contact_id',
+                DB::raw("SUM(IF(t.type = 'sell' AND t.status = 'final', final_total, 0)) as total_invoice"),
+                DB::raw("SUM(IF(t.type = 'sell_return', final_total, 0)) as total_sell_return"),
+                DB::raw("SUM(IF(t.type = 'opening_balance', final_total, 0)) as opening_balance")
+            )
+            ->groupBy('t.contact_id')
+            ->get()
+            ->keyBy('contact_id');
+
+        $payments = DB::table('transactions AS t')
+            ->join('transaction_payments AS tp', 'tp.transaction_id', '=', 't.id')
+            ->whereIn('t.contact_id', $ids)
+            ->whereIn('t.type', ['sell', 'sell_return', 'opening_balance'])
+            ->select('t.contact_id',
+                DB::raw("SUM(IF(t.type = 'sell' AND t.status = 'final', IF(is_return = 1, -1 * amount, amount), 0)) as invoice_received"),
+                DB::raw("SUM(IF(t.type = 'sell' AND t.status = 'final' AND tp.method = 'advance', IF(is_return = 1, -1 * amount, amount), 0)) as advance_paid"),
+                DB::raw("SUM(IF(t.type = 'sell_return', amount, 0)) as sell_return_paid"),
+                DB::raw("SUM(IF(t.type = 'opening_balance', IF(is_return = 1, -1 * amount, amount), 0)) as opening_balance_paid")
+            )
+            ->groupBy('t.contact_id')
+            ->get()
+            ->keyBy('contact_id');
+
+        $columns = [
+            'total_invoice', 'total_sell_return', 'opening_balance',
+            'invoice_received', 'advance_paid', 'sell_return_paid', 'opening_balance_paid'
+        ];
+
+        foreach ($contacts as $contact) {
+            $totals = (array) ($invoices[$contact->id] ?? []) + (array) ($payments[$contact->id] ?? []);
+
+            foreach ($columns as $column) {
+                $contact->setAttribute($column, $totals[$column] ?? 0);
+            }
+        }
+    }
+
+    /**
+     * Sub query used only when the customer list is sorted by a total column.
+     *
+     * @param  string  $total sale, paid or return_due
+     * @return string
+     */
+    private function customerTotalOrderSql($total)
+    {
+        $payments = 'transactions AS t JOIN transaction_payments AS tp ON tp.transaction_id = t.id WHERE t.contact_id = contacts.id';
+        $final_sell = "t.type = 'sell' AND t.status = 'final'";
+
+        $sql = [
+            'sale' => "(SELECT COALESCE(SUM(t.final_total), 0) FROM transactions AS t WHERE t.contact_id = contacts.id AND $final_sell)",
+            'paid' => "(SELECT COALESCE(SUM(IF(tp.is_return = 1, -1 * tp.amount, tp.amount)), 0) FROM $payments AND $final_sell)",
+            'return_due' => "((SELECT COALESCE(SUM(t.final_total), 0) FROM transactions AS t WHERE t.contact_id = contacts.id AND t.type = 'sell_return') - (SELECT COALESCE(SUM(tp.amount), 0) FROM $payments AND t.type = 'sell_return'))",
+        ];
+
+        return $sql[$total];
     }
 
     /**

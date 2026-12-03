@@ -2017,17 +2017,22 @@ class TransactionUtil extends Util
         }
 
         if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
-            $query->whereBetween(DB::raw('date(transaction_date)'), [$filters['start_date'],
-                $filters['end_date']]);
+            //Compare the raw column so that the transaction_date index is usable
+            $query->whereBetween('transaction_date', [
+                \Carbon::parse($filters['start_date'])->startOfDay()->toDateTimeString(),
+                \Carbon::parse($filters['end_date'])->endOfDay()->toDateTimeString()
+            ]);
         }
 
         //Check tht type of report and return data accordingly
         if ($type == 'by_category') {
             $expenses = $query->select(
                 DB::raw("SUM( final_total ) as total_expense"),
+                DB::raw("COUNT( transactions.id ) as expense_count"),
                 'ec.name as category'
             )
-                        ->groupBy('expense_category_id')
+                        ->groupBy('expense_category_id', 'ec.name')
+                        ->orderBy('total_expense', 'desc')
                         ->get();
         } elseif ($type == 'total') {
             $expenses = $query->select(

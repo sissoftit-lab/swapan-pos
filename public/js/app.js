@@ -462,7 +462,7 @@ $(document).on('submit', 'form#bank_transaction_add_form', function(e){
     var contact_table_type = $('#contact_type').val();
     var coloumn =[      
                         {data: 'contact_id', name: 'contacts.contact_id'},
-                        {data: 'DT_Row_Index', orderable: false, searchable: false},
+                        {data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false},
 					    
 					    {data: 'name', name: 'contacts.name'},
 					    {data: 'customer_group', name: 'cg.name'},
@@ -474,7 +474,7 @@ $(document).on('submit', 'form#bank_transaction_add_form', function(e){
 					    {data: 'balance', name: 'balance'},
 					    {data: 'due', name: 'due',searchable: false},
 					    {data: 'return_due', name: 'return_due',searchable: false},
-					    {data: 'action', name: 'action'}
+					    {data: 'action', name: 'action', orderable: false, searchable: false}
 					];
     var targets = 4;
     if(contact_table_type == 'supplier'){

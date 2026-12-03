@@ -24,7 +24,7 @@ return [
     
     'document_size_limit' => '1000000', //in Bytes,
 
-    'asset_version' => 34,
+    'asset_version' => 35,
 
     'disable_expiry' => false,
 

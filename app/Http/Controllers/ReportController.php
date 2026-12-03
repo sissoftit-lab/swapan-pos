@@ -1700,11 +1700,12 @@ class ReportController extends Controller
 
         $date_range = $request->input('date_range');
         
-        if (!empty($date_range)) {
-            $date_range_array = explode('~', $date_range);
+        $date_range_array = explode('~', (string) $date_range);
+        if (count($date_range_array) == 2) {
             $filters['start_date'] = $this->transactionUtil->uf_date(trim($date_range_array[0]));
             $filters['end_date'] = $this->transactionUtil->uf_date(trim($date_range_array[1]));
         } else {
+            $date_range = null;
             $filters['start_date'] = \Carbon::now()->startOfMonth()->format('Y-m-d');
             $filters['end_date'] = \Carbon::now()->endOfMonth()->format('Y-m-d');
         }
@@ -1718,11 +1719,11 @@ class ReportController extends Controller
             $labels[] = !empty($expense->category) ? $expense->category.' : '.number_format($expense->total_expense,2) : __('report.others');
         }
         
-        $total_amount=number_format(array_sum($values),2);
-        
+        $total_amount = array_sum($values);
+
         $chart = Charts::create('bar', 'highcharts')
-            ->title(__('report.expense_report').' : '.$total_amount)
-            ->dimensions(0, 400)
+            ->title(__('report.expense_report').' : '.number_format($total_amount, 2))
+            ->dimensions(0, 300)
             ->template("material")
             ->values($values)
             ->labels($labels)
@@ -1734,7 +1735,7 @@ class ReportController extends Controller
         $business_locations = BusinessLocation::forDropdown($business_id, true);
 
         return view('report.expense_report')
-                    ->with(compact('chart', 'categories', 'business_locations', 'total_amount'));
+                    ->with(compact('chart', 'categories', 'business_locations', 'total_amount', 'expenses', 'filters', 'date_range'));
     }
 
     /**

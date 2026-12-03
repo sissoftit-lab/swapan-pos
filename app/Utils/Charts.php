@@ -179,7 +179,7 @@ class Charts
 
         // The tooltip formatter is a JS function, so it is spliced in after encoding.
         $tooltip = "function() { return this.x + '<br><span style=\"color:' + this.color + ';\">\\u25CF </span> <b>' + this.series.name + ':</b> ' + __number_f(this.y); }";
-        $json = rtrim($json, '}') . ',"tooltip":{"formatter":' . $tooltip . '}}';
+        $json = substr($json, 0, -1) . ',"tooltip":{"formatter":' . $tooltip . '}}';
 
         return new HtmlString(
             '<script type="text/javascript">$(function () { new Highcharts.Chart(' . $json . '); });</script>'
