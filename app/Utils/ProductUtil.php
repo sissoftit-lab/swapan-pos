@@ -106,7 +106,7 @@ class ProductUtil extends Util
             if (empty($variation_template_id)) {
                 if ($variation_template_name != 'DUMMY') {
                     $variation_template = VariationTemplate::where('business_id', $business_id)
-                                                        ->whereRaw('LOWER(name)="' . strtolower($variation_template_name) . '"')
+                                                        ->whereRaw('LOWER(name) = ?', [mb_strtolower((string) $variation_template_name)])
                                                         ->with(['values'])
                                                         ->first();
                     if (empty($variation_template)) {
@@ -152,7 +152,7 @@ class ProductUtil extends Util
                     } else {
                         if (!empty($variation_template)) {
                             $variation_value =  VariationValueTemplate::where('variation_template_id', $variation_template->id)
-                                ->whereRaw('LOWER(name)="' . $variation_value_name . '"')
+                                ->whereRaw('LOWER(name) = ?', [mb_strtolower((string) $variation_value_name)])
                                 ->first();
                             if (empty($variation_value)) {
                                 $variation_value =  VariationValueTemplate::create([
@@ -203,7 +203,7 @@ class ProductUtil extends Util
         foreach ($input_variations_edit as $key => $value) {
             $product_variation_ids[] = $key;
 
-            $product_variation = ProductVariation::find($key);
+            $product_variation = ProductVariation::where('product_id', $product->id)->findOrFail($key);
             $product_variation->name = $value['name'];
             $product_variation->save();
 
@@ -229,9 +229,8 @@ class ProductUtil extends Util
                     $variations_ids[] = $k;
                 }
             }
-            Variation::whereNotIn('id', $variations_ids)
-                    ->where('product_variation_id', $key)
-                    ->delete();
+            $this->deleteVariations($product, Variation::whereNotIn('id', $variations_ids)
+                    ->where('product_variation_id', $key));
 
             //Add new variations
             if (!empty($value['variations'])) {
@@ -248,7 +247,7 @@ class ProductUtil extends Util
 
                     if (!empty($product_variation->variation_template_id)) {
                         $variation_value =  VariationValueTemplate::where('variation_template_id', $product_variation->variation_template_id)
-                                ->whereRaw('LOWER(name)="' . $v['value'] . '"')
+                                ->whereRaw('LOWER(name) = ?', [mb_strtolower((string) $v['value'])])
                                 ->first();
                         if (empty($variation_value)) {
                             $variation_value =  VariationValueTemplate::create([
@@ -277,9 +276,34 @@ class ProductUtil extends Util
             }
         }
 
-        ProductVariation::where('product_id', $product_id)
+        $removed_ids = ProductVariation::where('product_id', $product_id)
                 ->whereNotIn('id', $product_variation_ids)
-                ->delete();
+                ->pluck('id');
+        $this->deleteVariations($product, Variation::whereIn('product_variation_id', $removed_ids));
+        ProductVariation::whereIn('id', $removed_ids)->delete();
+    }
+
+    /**
+     * Deletes variations, refusing any that have stock or transaction history.
+     * Restaurant modifiers are not stock items, so they are not checked.
+     *
+     * @throws \DomainException
+     */
+    private function deleteVariations($product, $query)
+    {
+        $ids = (clone $query)->pluck('id');
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        if ($product->type != 'modifier'
+            && (DB::table('transaction_sell_lines')->whereIn('variation_id', $ids)->exists()
+                || DB::table('purchase_lines')->whereIn('variation_id', $ids)->exists()
+                || VariationLocationDetails::whereIn('variation_id', $ids)->where('qty_available', '!=', 0)->exists())) {
+            throw new \DomainException('A removed variation has stock or transactions, so it cannot be deleted.');
+        }
+
+        $query->delete();
     }
 
     /**

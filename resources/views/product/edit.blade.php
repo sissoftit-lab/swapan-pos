@@ -67,7 +67,7 @@
           </div>
         </div>
 
-        <div class="col-sm-4 @if(!(session('business.enable_category') && session('business.enable_sub_category'))) hide @endif">
+        <div class="col-sm-4">
           <div class="form-group">
             {!! Form::label('sku', __('product.sku')  . ':*') !!} @show_tooltip(__('tooltip.sku'))
             {!! Form::text('sku', $product->sku, ['class' => 'form-control',
@@ -109,7 +109,7 @@
           <div class="form-group">
             {!! Form::label('image', __('lang_v1.product_image') . ':') !!}
             {!! Form::file('image', ['id' => 'upload_image', 'accept' => 'image/*']); !!}
-            <small><p class="help-block">@lang('purchase.max_file_size', ['size' => (config('constants.document_size_limit') / 1000000)]). @lang('lang_v1.aspect_ratio_should_be_1_1') @if(!empty($product->image)) <br> @lang('lang_v1.previous_image_will_be_replaced') @endif</p></small>
+            <small><p class="help-block">@lang('purchase.max_file_size', ['size' => (config('constants.image_size_limit') / 1000000)]). @lang('lang_v1.aspect_ratio_should_be_1_1') @if(!empty($product->image)) <br> @lang('lang_v1.previous_image_will_be_replaced') @endif</p></small>
           </div>
         </div>
 
@@ -248,7 +248,7 @@
           <div class="form-group">
             {!! Form::label('type', __('product.product_type') . ':*') !!} @show_tooltip(__('tooltip.product_type'))
             {!! Form::select('type', ['single' => 'Single', 'variable' => 'Variable'], $product->type, ['class' => 'form-control select2',
-              'required', 'data-action' => 'edit', 'data-product_id' => $product->id ]); !!}
+              'disabled', 'data-action' => 'edit', 'data-product_id' => $product->id ]); !!}
           </div>
         </div>
         <div class="col-sm-4 @if(!session('business.enable_price_tax')) hide @endif">

@@ -86,12 +86,12 @@
 							{{$product->weight }}<br>
 						@endif
 						<b>@lang('product.applicable_tax'): </b>
-						{{$product->product_tax->name or __('lang_v1.none') }}<br>
+						{{ $product->product_tax->name ?? __('lang_v1.none') }}<br>
 						@php
 							$tax_type = ['inclusive' => __('product.inclusive'), 'exclusive' => __('product.exclusive')];
 						@endphp
 						<b>@lang('product.selling_price_tax_type'): </b>
-						{{$tax_type[$product->tax_type]  }}<br>
+						{{ $tax_type[$product->tax_type] ?? '--' }}<br>
 						@php
 							$product_type = ['single' => 'Single', 'variable' => 'Variable'];
 						@endphp
@@ -113,7 +113,7 @@
       			@foreach($product->product_image as $img)
       			<div class="col-sm-3 col-md-3 invoice-col">
       				<div class="thumbnail">
-      					<img src="{{asset($img->file)}}" alt="Product image">
+      					<img src="{{asset('storage/' . config('constants.product_img_path') . '/' . $img->file)}}" alt="Product image">
       				</div>
       			</div>
       			@endforeach

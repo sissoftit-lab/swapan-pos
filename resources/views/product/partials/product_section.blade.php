@@ -21,18 +21,10 @@
 		</tr>
 	</thead>
     <tbody>
-        @php
-            $total_stock=0;
-            $total_pur_price=0;
-            $total_sell_price=0;
-        @endphp
         @forelse($products as $product)
         
         @php
             $stock=$product->variation_location_details->sum('qty_available');
-            $total_pur_price+=$stock * $product->default_purchase_price;
-            $total_sell_price+=$stock * $product->sell_price_inc_tax;
-            $total_stock +=$stock;
         @endphp
         
         <tr data-href="{{action('ProductController@view', [$product->id]) }}" role="row" class="odd">
@@ -70,18 +62,23 @@
                         </li>
                     
 
+                        @can('product.update')
                         <li>
                             <a href="{{action('ProductController@edit', [$product->id])}}"><i class="glyphicon glyphicon-edit"></i>Edit</a>
                         </li>
+                        @endcan
                     
 
+                        @can('product.delete')
                         <li><a href="{{action('ProductController@destroy', [$product->id]) }}" class="delete-product"><i class="fa fa-trash"></i>delete </a></li>
+                        @endcan
                         <li class="divider"></li>
                         <li>
                             <a  data-href="{{action('OpeningStockController@add', ['product_id' => $product->id]) }}" class="add-opening-stock"><i class="fa fa-database"></i> Add or edit opening stock
                             </a>
                         </li>
            
+                        @can('product.create')
                         <li>
                             <a href="{{action('ProductController@addSellingPrices', [$product->id]) }}">
                                 <i class="fa fa-money"></i>Selling Price
@@ -89,9 +86,10 @@
                         </li>
                         
                         <li>
-                            <a href="{{action('ProductController@create', ['d' => $product->id])}}"><i class="fa fa-copy"> Duplicate Product</i>
+                            <a href="{{action('ProductController@create', ['d' => $product->id])}}"><i class="fa fa-copy"></i> Duplicate Product
                             </a>
                         </li>
+                        @endcan
 
                     </ul>
                 </div>
@@ -100,17 +98,18 @@
         
         @empty
         <tr>
-            <td class="alert alert-danger">No Products Founds !</td>
+            <td colspan="14" class="alert alert-danger">No products found!</td>
         </tr>
         @endforelse
         
     </tbody>
     <tfoot>
         <tr class="bg-gray font-17 text-center footer-total">
-            <th colspan="10"> <strong> Total : {{ $products->count()}} </strong> </th>
-            <th> {{ number_format($total_stock,0) }} </th>
-            <th> {{ number_format($total_pur_price,0) }} </th>
-            <th> {{ number_format($total_sell_price,0) }} </th>
+            <th colspan="10"> <strong> Total : {{ $is_paginate ? $products->total() : $products->count() }} </strong> </th>
+            <th> {{ number_format($totals->stock,0) }} </th>
+            <th> {{ number_format($totals->purchase,0) }} </th>
+            <th> {{ number_format($totals->sell,0) }} </th>
+            <th></th>
         </tr>
         
     </tfoot>

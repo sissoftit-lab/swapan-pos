@@ -338,16 +338,22 @@ class HomeController extends Controller
             
             $business_id = request()->session()->get('user.business_id');
 
+            // One row per variation and location. Skips deleted products/variations,
+            // products without stock management and those with no alert quantity set.
             $query = VariationLocationDetails::query()
-                ->join('product_variations as pv', 'variation_location_details.product_variation_id', '=', 'pv.id')
-                ->join('variations as v', 'variation_location_details.variation_id', '=', 'v.id')
                 ->join('products as p', 'variation_location_details.product_id', '=', 'p.id')
-                ->leftJoin('business_locations as l', 'variation_location_details.location_id', '=', 'l.id')
+                ->join('variations as v', 'variation_location_details.variation_id', '=', 'v.id')
+                ->join('product_variations as pv', 'v.product_variation_id', '=', 'pv.id')
+                ->join('business_locations as l', 'variation_location_details.location_id', '=', 'l.id')
                 ->leftJoin('units as u', 'p.unit_id', '=', 'u.id')
                 ->where('p.business_id', $business_id)
                 ->where('p.enable_stock', 1)
-                ->whereColumn('variation_location_details.qty_available', '<=', 'p.alert_quantity');
-            
+                ->where('p.alert_quantity', '>', 0)
+                ->whereNull('p.deleted_at')
+                ->whereNull('v.deleted_at')
+                // Placeholder products renamed to "Delete" instead of being removed
+                ->where(DB::raw('TRIM(p.name)'), 'not like', 'delete%');
+
             $permitted_locations = auth()->user()->permitted_locations();
             if ($permitted_locations != 'all') {
                 $query->whereIn('variation_location_details.location_id', $permitted_locations);
@@ -359,32 +365,45 @@ class HomeController extends Controller
                     'pv.name as product_variation',
                     'v.name as variation',
                     'l.name as location',
-                    'variation_location_details.qty_available as stock',
+                    DB::raw('SUM(variation_location_details.qty_available) as stock'),
                     'u.short_name as unit'
                 )
-                ->orderBy('variation_location_details.qty_available', 'asc');
-    
+                ->groupBy(
+                    'variation_location_details.variation_id',
+                    'variation_location_details.location_id',
+                    'p.name',
+                    'p.type',
+                    'p.alert_quantity',
+                    'pv.name',
+                    'v.name',
+                    'l.name',
+                    'u.short_name'
+                )
+                ->havingRaw('SUM(variation_location_details.qty_available) <= p.alert_quantity')
+                ->orderBy('stock', 'asc')
+                ->orderBy('p.name', 'asc');
 
             return Datatables::of($products)
                 ->editColumn('product', function ($row) {
-                    if ($row->type == 'single') {
-                        // return $row->product;
-                        return '<a href="'.action('PurchaseController@create') . '?p_name='.$row->product.'" target="_blank">'.$row->product .'</a>';
-                    } else {
-                        return '<a href="'.action('PurchaseController@create') . '?p_name='.$row->product .'" target="_blank">'.$row->product . ' - ' . $row->product_variation . ' - ' . $row->variation .'</a>';
-                        //return $row->product . ' - ' . $row->product_variation . ' - ' . $row->variation;
+                    $name = $row->product;
+                    if ($row->type != 'single') {
+                        $name .= ' - ' . $row->product_variation . ' - ' . $row->variation;
                     }
+                    $url = action('PurchaseController@create') . '?p_name=' . urlencode($row->product);
+
+                    return '<a href="' . $url . '" target="_blank">' . e($name) . '</a>';
+                })
+                ->editColumn('location', function ($row) {
+                    return e($row->location);
                 })
                 ->editColumn('stock', function ($row) {
-                    $stock = $row->stock ? $row->stock : 0 ;
-                    return '<span class="display_currency" data-currency_symbol=false>'. (float)$stock . '</span> ' . $row->unit;
+                    return '<span class="display_currency" data-currency_symbol=false>' . (float) $row->stock . '</span> ' . e($row->unit);
                 })
                 ->removeColumn('unit')
                 ->removeColumn('type')
                 ->removeColumn('product_variation')
                 ->removeColumn('variation')
-                ->rawColumns([2])
-                ->escapeColumns(null)
+                ->escapeColumns([])
                 ->make(false);
         }
     }

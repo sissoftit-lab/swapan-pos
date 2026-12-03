@@ -1238,7 +1238,10 @@ class ReportController extends Controller
                     ->leftjoin('variations as V', function ($join) {
                         $join->on('products.id', '=', 'V.product_id')
                             ->where('products.type', 'single');
-                    });
+                    })
+                    // Skip deleted products and placeholders renamed to "Delete"
+                    ->whereNull('products.deleted_at')
+                    ->where(DB::raw('TRIM(products.name)'), 'not like', 'delete%');
 
             $permitted_locations = auth()->user()->permitted_locations();
             $location_filter = '';
@@ -1273,8 +1276,8 @@ class ReportController extends Controller
 
             $products = $query->select(
 
-                        
-                        
+
+
                 DB::raw("SUM(vld.qty_available) as stock"),
                 'sku',
                 'products.name as product',

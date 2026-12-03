@@ -133,7 +133,7 @@
             // default data fetch with pagination
             $(document).on('click','.pagination a',function(e){
                 e.preventDefault();
-               var page=$(this).attr('href').split('page=')[1]; 
+               var page=parseInt($(this).attr('href').split('page=')[1], 10);
                
                fetch_data(page);
             });
@@ -171,8 +171,10 @@
             
         // default data fetch with input search
 
+            var search_timer;
             $(document).on('keyup','input#search',function(){
-                    fetch_data();
+                clearTimeout(search_timer);
+                search_timer = setTimeout(function(){ fetch_data(); }, 400);
             });
 
             $('#shorting, #location_id, #category_id, #sub_category_id, #brand, #unit').on('change', function() {
@@ -198,7 +200,7 @@
                 
                 $.ajax({
                     type: 'GET',
-                    url: '{{ action("ProductController@index")}}?page='+page,
+                    url: '{{ action("ProductController@index")}}?page='+(page || 1),
                     dataType: 'html',
                     data:{q,shorting, start, end, location_id, category_id, sub_category_id,brand_id, unit_id},
                     beforeSend: function(){
@@ -218,36 +220,6 @@
                 });
             }
 
-            // Array to track the ids of the details displayed rows
-            var detailRows = [];
-
-            $('#product_table tbody').on( 'click', 'tr i.rack-details', function () {
-                var i = $(this);
-                var tr = $(this).closest('tr');
-                var row = product_table.row( tr );
-                var idx = $.inArray( tr.attr('id'), detailRows );
-
-                if ( row.child.isShown() ) {
-                    i.addClass( 'fa-plus-circle text-success' );
-                    i.removeClass( 'fa-minus-circle text-danger' );
-
-                    row.child.hide();
-         
-                    // Remove from the 'open' array
-                    detailRows.splice( idx, 1 );
-                } else {
-                    i.removeClass( 'fa-plus-circle text-success' );
-                    i.addClass( 'fa-minus-circle text-danger' );
-
-                    row.child( get_product_details( row.data() ) ).show();
-         
-                    // Add to the 'open' array
-                    if ( idx === -1 ) {
-                        detailRows.push( tr.attr('id') );
-                    }
-                }
-            });
-
             $(document).on('click', 'a.delete-product', function(e){
                 e.preventDefault();
                 swal({
@@ -265,7 +237,7 @@
                             success: function(result){
                                 if(result.success == true){
                                     toastr.success(result.msg);
-                                    product_table.ajax.reload();
+                                    fetch_data();
                                 } else {
                                     toastr.error(result.msg);
                                 }
@@ -275,31 +247,6 @@
                 });
             });
 
-            $(document).on('click', '#delete-selected', function(e){
-                e.preventDefault();
-                var selected_rows = [];
-                var i = 0;
-                $('.row-select:checked').each(function () {
-                    selected_rows[i++] = $(this).val();
-                }); 
-                
-                if(selected_rows.length > 0){
-                    $('input#selected_rows').val(selected_rows);
-                    swal({
-                        title: LANG.sure,
-                        icon: "warning",
-                        buttons: true,
-                        dangerMode: true,
-                    }).then((willDelete) => {
-                        if (willDelete) {
-                            $('form#mass_delete_form').submit();
-                        }
-                    });
-                } else{
-                    $('input#selected_rows').val('');
-                    swal('@lang("lang_v1.no_row_selected")');
-                }    
-            })
         });
     </script>
 @endsection

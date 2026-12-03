@@ -64,7 +64,7 @@
 			        @endif
 			        
 			        <td>
-			            {{ number_format($variation->variation_location_details->sum('qty_available'),2).' '.($product->unit->short_name)}}
+			            {{ number_format($variation->variation_location_details->sum('qty_available'),2).' '.($product->unit?->short_name)}}
 			        </td>
 				</tr>
 				@endforeach

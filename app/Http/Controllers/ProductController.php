@@ -16,11 +16,13 @@ use App\Models\VariationLocationDetails;
 use App\Models\BusinessLocation;
 use App\Models\SellingPriceGroup;
 use App\Models\VariationGroupPrice;
+use App\Models\ProductImage;
+use App\Models\TransactionSellLine;
+use App\Models\User;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Yajra\DataTables\Facades\DataTables;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 
 use App\Utils\ProductUtil;
 use App\Utils\ModuleUtil;
@@ -32,6 +34,8 @@ class ProductController extends Controller
      *
      */
     protected $productUtil;
+
+    protected $moduleUtil;
 
     private $barcode_types;
 
@@ -57,84 +61,60 @@ class ProductController extends Controller
      */
     public function index(Request $request)
     {
-        set_time_limit(3000);
         if (!auth()->user()->can('product.view') && !auth()->user()->can('product.create')) {
             abort(403, 'Unauthorized action.');
         }
 
-
         $business_id = request()->session()->get('user.business_id');
-        $user_id = request()->session()->get('user.id');
-        $selling_price_group_count = SellingPriceGroup::countSellingPriceGroups($business_id);
 
         if (request()->ajax()) {
-
-            $query=Product::where('type','single')
+            $query = Product::where('products.business_id', $business_id)
+                    ->where('products.type', 'single')
                     ->join('variations', 'products.id', '=', 'variations.product_id')
-                    ->with('brand','unit','category','sub_category','product_tax','variation_location_details')
-                    ->select('products.*',
-                        'variations.default_purchase_price',
-                            'variations.sell_price_inc_tax');
+                    ->whereNull('variations.deleted_at')
+                    ->select('products.*', 'variations.default_purchase_price', 'variations.sell_price_inc_tax');
 
-            if (request()->q !='') {
-                $query->where(function($q){
-                    $q->where('products.name','Like','%'.request()->q.'%');
-                    $q->orWhere('products.sku','Like','%'.request()->q.'%');
-               });
+            $this->applySearch($query, $request->input('q'));
+
+            foreach (['category_id', 'sub_category_id', 'brand_id', 'unit_id'] as $filter) {
+                if (!empty($request->input($filter))) {
+                    $query->where('products.' . $filter, $request->input($filter));
+                }
             }
-            
-            
-            if (!empty($request->input('category_id'))) {
-                $query->where('products.category_id', $request->input('category_id'));
-            }
- 
- 
-            if (!empty($request->input('sub_category_id'))) {
-                $query->where('products.sub_category_id', $request->input('sub_category_id'));
-            }
-            
-            if (!empty($request->input('brand_id'))) {
-                $query->where('products.brand_id', $request->input('brand_id'));
-            }
-            
-            if (!empty($request->input('unit_id'))) {
-                $query->where('products.unit_id', $request->input('unit_id'));
-            }
-            
-            $location_id=$request->location_id;
-            if ($location_id) {
-                
-                $query->whereHas('variation_location_details', function ($row) use($location_id) {
-                    $row->where('location_id',  $location_id);
+
+            $location_ids = $this->stockLocationIds($request->input('location_id'));
+            if (!empty($request->input('location_id'))) {
+                $query->whereHas('variation_location_details', function ($row) use ($location_ids) {
+                    $row->whereIn('location_id', $location_ids);
                 });
-                
-                
             }
-            
-            
-            
-            $start_date = request()->get('start');
-            $end_date = request()->get('end');
+
+            $start_date = $request->input('start');
+            $end_date = $request->input('end');
             if (!empty($start_date) && !empty($end_date)) {
                 $query->whereBetween(DB::raw('date(products.created_at)'), [$start_date, $end_date]);
-                
             }
-            
 
-            if (request()->shorting !=Null) {
-                $products=$query->latest()->paginate(request()->shorting);
-            }else{
-                $products=$query->latest()->get();
-            }
-            
-          
-            
-            
-            
-            $is_paginate=request()->shorting;
-            return view('product.partials.product_section',compact('is_paginate','products'));
+            //Totals cover every filtered product, not only the current page
+            $totals = DB::table('variation_location_details as vld')
+                    ->join('variations as v', 'v.id', '=', 'vld.variation_id')
+                    ->whereNull('v.deleted_at')
+                    ->whereIn('vld.product_id', (clone $query)->select('products.id')->toBase())
+                    ->when($location_ids !== null, function ($q) use ($location_ids) {
+                        $q->whereIn('vld.location_id', $location_ids);
+                    })
+                    ->selectRaw('COALESCE(SUM(vld.qty_available), 0) as stock,
+                        COALESCE(SUM(vld.qty_available * v.default_purchase_price), 0) as purchase,
+                        COALESCE(SUM(vld.qty_available * v.sell_price_inc_tax), 0) as sell')
+                    ->first();
+
+            $query->with($this->listRelations($location_ids))->latest('products.created_at');
+
+            $is_paginate = (int) $request->input('shorting');
+            $products = $is_paginate > 0 ? $query->paginate(min($is_paginate, 500)) : $query->get();
+
+            return view('product.partials.product_section', compact('is_paginate', 'products', 'totals'));
         }
-
         $rack_enabled = (request()->session()->get('business.enable_racks') || request()->session()->get('business.enable_row') || request()->session()->get('business.enable_position'));
         
         
@@ -152,39 +132,27 @@ class ProductController extends Controller
     }
     
     
-     public function variableProduct()
+    public function variableProduct()
     {
-        set_time_limit(3000);
         if (!auth()->user()->can('product.view') && !auth()->user()->can('product.create')) {
             abort(403, 'Unauthorized action.');
         }
 
-
         $business_id = request()->session()->get('user.business_id');
-        $user_id = request()->session()->get('user.id');
-        $selling_price_group_count = SellingPriceGroup::countSellingPriceGroups($business_id);
 
         if (request()->ajax()) {
+            $query = Product::where('products.business_id', $business_id)
+                    ->where('products.type', 'variable')
+                    ->with($this->listRelations($this->stockLocationIds()))
+                    ->latest('products.created_at');
 
-            $query=Product::where('type','variable')->with('brand','unit','category','sub_category','product_tax','variation_location_details');
+            $this->applySearch($query, request()->input('q'));
 
-            if (request()->q !='') {
-                $query->where(function($q){
-                    $q->where('name','Like','%'.request()->q.'%');
-                    $q->orWhere('sku','Like','%'.request()->q.'%');
-               });
-            }
+            $is_paginate = (int) request()->input('shorting');
+            $products = $is_paginate > 0 ? $query->paginate(min($is_paginate, 500)) : $query->get();
 
-            if (request()->shorting !=Null) {
-                $products=$query->latest()->paginate(request()->shorting);
-            }else{
-                $products=$query->latest()->get();
-            }
-
-            $is_paginate=request()->shorting;
-            return view('product.partials.variable_section',compact('is_paginate','products'));
+            return view('product.partials.variable_section', compact('is_paginate', 'products'));
         }
-
         $rack_enabled = (request()->session()->get('business.enable_racks') || request()->session()->get('business.enable_row') || request()->session()->get('business.enable_position'));
 
         return view('product.variable_index', compact('rack_enabled'));
@@ -237,7 +205,7 @@ class ProductController extends Controller
 
         $sub_categories = [];
         if (!empty(request()->input('d'))) {
-            $duplicate_product = Product::where('business_id', $business_id)->find(request()->input('d'));
+            $duplicate_product = Product::where('business_id', $business_id)->findOrFail(request()->input('d'));
             $duplicate_product->name .= ' (copy)';
 
             if (!empty($duplicate_product->category_id)) {
@@ -272,15 +240,18 @@ class ProductController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        $business_id = $request->session()->get('user.business_id');
+
+        if ($error = $this->validateProduct($request, $business_id)) {
+            return redirect()->back()->withInput()->with('status', ['success' => 0, 'msg' => $error]);
+        }
+
         try {
-            $business_id = $request->session()->get('user.business_id');
             $product_details = $request->only(['name', 'brand_id', 'unit_id', 'category_id', 'tax', 'type','reseller_price','mrp_price', 'barcode_type', 'sku', 'alert_quantity', 'tax_type', 'weight', 'product_custom_field1', 'product_custom_field2', 'product_custom_field3', 'product_custom_field4', 'product_description']);
             $product_details['business_id'] = $business_id;
             $product_details['created_by'] = $request->session()->get('user.id');
-
-            if (!empty($request->input('enable_stock')) &&  $request->input('enable_stock') == 1) {
-                $product_details['enable_stock'] = 1 ;
-            }
+            $product_details['enable_stock'] = $request->input('enable_stock') == 1 ? 1 : 0;
+            $product_details['alert_quantity'] = (int) $request->input('alert_quantity');
 
             if (!empty($request->input('sub_category_id'))) {
                 $product_details['sub_category_id'] = $request->input('sub_category_id') ;
@@ -289,7 +260,6 @@ class ProductController extends Controller
             if (empty($product_details['sku'])) {
                 $product_details['sku'] = ' ';
             }
-
             $expiry_enabled = $request->session()->get('business.enable_product_expiry');
             if (!empty($request->input('expiry_period_type')) && !empty($request->input('expiry_period')) && !empty($expiry_enabled) && ($product_details['enable_stock'] == 1)) {
                 $product_details['expiry_period_type'] = $request->input('expiry_period_type');
@@ -300,41 +270,16 @@ class ProductController extends Controller
                 $product_details['enable_sr_no'] = 1 ;
             }
 
-            //upload document
-            if ($request->hasFile('image') && $request->file('image')->isValid()) {
-                
-                // dd()
-                if ($request->image->getSize() <= config('constants.image_size_limit')) {
-                    $new_file_name = time() . '_' . $request->image->getClientOriginalName();
-                    $image_path = config('constants.product_img_path');
-                    $path = $request->image->storeAs($image_path, $new_file_name);
-                    if ($path) {
-                        $product_details['image'] = $new_file_name;
-                        // dd($product_details['image'] = $new_file_name);
-                    }
-                }
+            if ($request->hasFile('image')) {
+                $product_details['image'] = $this->storeProductImage($request->file('image'));
             }
-            // dd($product_details);
+
             DB::beginTransaction();
             $product = Product::create($product_details);
-            //start insert multiple images
-            if($request->hasfile('images')){
-                foreach($request->file('images') as $img){
-                    
-                    $name=$img->getClientOriginalName();
-                    $new_file_name = time() . '_' . $img->getClientOriginalName();
-                    $image_path = config('constants.product_img_path');
-                    $path = $img->storeAs($image_path, $new_file_name); 
-                    if ($path){
-                        DB::table('product_images')
-                        ->insert(['product_id'=>$product->id,'image'=>$new_file_name]);
-                     } 
-                }
+
+            foreach ($request->file('images', []) as $img) {
+                ProductImage::create(['product_id' => $product->id, 'file' => $this->storeProductImage($img)]);
             }
-            //end insert multiple images
-            
-            
-            
             if (empty(trim($request->input('sku')))) {
                 $sku = $this->productUtil->generateProductSku($product->id);
                 $product->sku = $sku;
@@ -346,7 +291,7 @@ class ProductController extends Controller
             } elseif ($product->type == 'variable') {
                 if (!empty($request->input('product_variation'))) {
                     $input_variations = $request->input('product_variation');
-                    $this->productUtil->createVariableProductVariations($product->id, $input_variations);
+                    $this->productUtil->createVariableProductVariations($product->id, $input_variations, $business_id);
                 }
             }
 
@@ -367,7 +312,7 @@ class ProductController extends Controller
             $output = ['success' => 0,
                             'msg' => __("messages.something_went_wrong")
                         ];
-            return redirect('products')->with('status', $output);
+            return redirect()->back()->withInput()->with('status', $output);
         }
 
         if ($request->input('submit_type') == 'submit_n_add_opening_stock') {
@@ -434,12 +379,8 @@ class ProductController extends Controller
 
         $barcode_types = $this->barcode_types;
         
-        $product = Product::where('business_id', $business_id)
-                            ->where('id', $id)
-                            ->first();
+        $product = Product::where('business_id', $business_id)->findOrFail($id);
 
-        $sub_categories = [];
-        
         $sub_categories = Category::where('business_id', $business_id)
                         ->where('parent_id', $product->category_id)
                         ->pluck('name', 'id')
@@ -473,45 +414,24 @@ class ProductController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        try {
-            $business_id = $request->session()->get('user.business_id');
-            
-            $request->validate([
-                'sku' => 'required|unique:products,sku, ' . $id,
-            ]);
-            
-            $product_details = $request->only(['name', 'brand_id', 'unit_id', 'category_id', 'tax', 'barcode_type', 'sku', 'alert_quantity', 'tax_type','reseller_price','mrp_price', 'weight', 'product_custom_field1', 'product_custom_field2', 'product_custom_field3', 'product_custom_field4', 'product_description']);
-            
-            
-            DB::beginTransaction();
-            
-            $product = Product::where('business_id', $business_id)
-                                ->where('id', $id)
-                                ->with(['product_variations'])
-                                ->first();
-            $product->name = $product_details['name'];
-            $product->brand_id = $product_details['brand_id'];
-            $product->unit_id = $product_details['unit_id'];
-            $product->category_id = $product_details['category_id'];
-            $product->tax = $product_details['tax'];
-            $product->barcode_type = $product_details['barcode_type'];
-            $product->sku = $product_details['sku'];
-            $product->alert_quantity = $product_details['alert_quantity'];
-            $product->tax_type = $product_details['tax_type'];
-            $product->reseller_price = $product_details['reseller_price'];
-            $product->mrp_price = $product_details['mrp_price'];
-            $product->weight = $product_details['weight'];
-            $product->product_custom_field1 = $product_details['product_custom_field1'];
-            $product->product_custom_field2 = $product_details['product_custom_field2'];
-            $product->product_custom_field3 = $product_details['product_custom_field3'];
-            $product->product_custom_field4 = $product_details['product_custom_field4'];
-            $product->product_description = $product_details['product_description'];
+        $business_id = $request->session()->get('user.business_id');
+        $product = Product::where('business_id', $business_id)
+                            ->with(['product_variations'])
+                            ->findOrFail($id);
 
-            if (!empty($request->input('enable_stock')) &&  $request->input('enable_stock') == 1) {
-                $product->enable_stock = 1;
-            } else {
-                $product->enable_stock = 0;
-            }
+        if ($error = $this->validateProduct($request, $business_id, $product)) {
+            return redirect()->back()->withInput()->with('status', ['success' => 0, 'msg' => $error]);
+        }
+
+        try {
+            //Product type is fixed once created
+            $product_details = $request->only(['name', 'brand_id', 'unit_id', 'category_id', 'tax', 'barcode_type', 'sku', 'tax_type','reseller_price','mrp_price', 'weight', 'product_custom_field1', 'product_custom_field2', 'product_custom_field3', 'product_custom_field4', 'product_description']);
+
+            DB::beginTransaction();
+
+            $product->fill($product_details);
+            $product->alert_quantity = (int) $request->input('alert_quantity');
+            $product->enable_stock = $request->input('enable_stock') == 1 ? 1 : 0;
             if (!empty($request->input('sub_category_id'))) {
                 $product->sub_category_id = $request->input('sub_category_id');
             } else {
@@ -535,24 +455,16 @@ class ProductController extends Controller
                 $product->enable_sr_no = 0;
             }
 
-            //upload document
-            if ($request->hasFile('image') && $request->file('image')->isValid()) {
-                if ($request->image->getSize() <= config('constants.image_size_limit')) {
-                    $new_file_name = time() . '_' . $request->image->getClientOriginalName();
-                    $image_path = config('constants.product_img_path');
-                    $path = $request->image->storeAs($image_path, $new_file_name);
-                    if ($path) {
-                        $product->image = $new_file_name;
-                    }
-                }
+            if ($request->hasFile('image')) {
+                $product->image = $this->storeProductImage($request->file('image'));
             }
-
             $product->save();
             
             if ($product->type == 'single') {
                 $single_data = $request->only(['single_variation_id', 'single_dpp', 'single_dpp_inc_tax', 'single_dsp_inc_tax', 'profit_percent', 'single_dsp']);
-                if(!empty($single_data)){
-                   $variation = Variation::find($single_data['single_variation_id']);
+                if (!empty($single_data['single_variation_id'])) {
+                    $variation = Variation::where('product_id', $product->id)
+                                    ->findOrFail($single_data['single_variation_id']);
                     $variation->sub_sku = $product->sku;
                     $variation->default_purchase_price = $this->productUtil->num_uf($single_data['single_dpp']);
                     $variation->dpp_inc_tax = $this->productUtil->num_uf($single_data['single_dpp_inc_tax']);
@@ -571,7 +483,7 @@ class ProductController extends Controller
                 //Add new variations created.
                 $input_variations = $request->input('product_variation');
                 if (!empty($input_variations)) {
-                    $this->productUtil->createVariableProductVariations($product->id, $input_variations);
+                    $this->productUtil->createVariableProductVariations($product->id, $input_variations, $business_id);
                 }
             }
 
@@ -594,9 +506,12 @@ class ProductController extends Controller
             DB::rollBack();
             \Log::emergency("File:" . $e->getFile(). "Line:" . $e->getLine(). "Message:" . $e->getMessage());
             
+            //\DomainException carries a message meant for the user
             $output = ['success' => 0,
-                            'msg' => $e->getMessage()
+                            'msg' => $e instanceof \DomainException ? $e->getMessage() : __("messages.something_went_wrong")
                         ];
+
+            return redirect()->back()->withInput()->with('status', $output);
         }
 
         if ($request->input('submit_type') == 'update_n_edit_opening_stock') {
@@ -634,79 +549,20 @@ class ProductController extends Controller
             try {
                 $business_id = request()->session()->get('user.business_id');
 
-                $can_be_deleted = true;
-                $error_msg = '';
+                $product = Product::where('business_id', $business_id)->find($id);
 
-                //Check if any purchase or transfer exists
-                $count = PurchaseLine::join(
-                    'transactions as T',
-                    'purchase_lines.transaction_id',
-                    '=',
-                    'T.id'
-                )
-                                    ->whereIn('T.type', ['purchase'])
-                                    ->where('T.business_id', $business_id)
-                                    ->where('purchase_lines.product_id', $id)
-                                    ->count();
-                if ($count > 0) {
-                    $can_be_deleted = false;
-                    $error_msg = __('lang_v1.purchase_already_exist');
+                if (empty($product)) {
+                    $output = ['success' => false, 'msg' => __("messages.something_went_wrong")];
+                } elseif ($error_msg = $this->deletionBlocker($business_id, $product->id)) {
+                    $output = ['success' => false, 'msg' => $error_msg];
                 } else {
-                    //Check if any opening stock sold
-                     $count = PurchaseLine::join(
-                         'transactions as T',
-                         'purchase_lines.transaction_id',
-                         '=',
-                         'T.id'
-                     )
-                                    ->where('T.type', 'opening_stock')
-                                    ->where('T.business_id', $business_id)
-                                    ->where('purchase_lines.product_id', $id)
-                                    ->where('purchase_lines.quantity_sold', '>', 0)
-                                    ->count();
-                    if ($count > 0) {
-                        $can_be_deleted = false;
-                        $error_msg = __('lang_v1.opening_stock_sold');
-                    } else {
-                        //Check if any stock is adjusted
-                        $count = PurchaseLine::join(
-                            'transactions as T',
-                            'purchase_lines.transaction_id',
-                            '=',
-                            'T.id'
-                        )
-                                    ->where('T.business_id', $business_id)
-                                    ->where('purchase_lines.product_id', $id)
-                                    ->where('purchase_lines.quantity_adjusted', '>', 0)
-                                    ->count();
-                        if ($count > 0) {
-                            $can_be_deleted = false;
-                            $error_msg = __('lang_v1.stock_adjusted');
-                        }
-                    }
-                }
+                    DB::beginTransaction();
+                    //Delete variation location details
+                    VariationLocationDetails::where('product_id', $product->id)->delete();
+                    $product->delete();
+                    DB::commit();
 
-                if ($can_be_deleted) {
-                    $product = Product::where('id', $id)
-                                ->where('business_id', $business_id)
-                                ->first();
-                    if (!empty($product)) {
-                        DB::beginTransaction();
-                        //Delete variation location details
-                        VariationLocationDetails::where('product_id', $id)
-                                                ->delete();
-                        $product->delete();
-
-                        DB::commit();
-                    }
-
-                    $output = ['success' => true,
-                                'msg' => __("lang_v1.product_delete_success")
-                            ];
-                } else {
-                    $output = ['success' => false,
-                                'msg' => $error_msg
-                            ];
+                    $output = ['success' => true, 'msg' => __("lang_v1.product_delete_success")];
                 }
             } catch (\Exception $e) {
                 DB::rollBack();
@@ -739,7 +595,7 @@ class ProductController extends Controller
             $html = '<option value="">None</option>';
             if (!empty($sub_categories)) {
                 foreach ($sub_categories as $sub_category) {
-                    $html .= '<option value="' . $sub_category->id .'">' .$sub_category->name . '</option>';
+                    $html .= '<option value="' . $sub_category->id .'">' . e($sub_category->name) . '</option>';
                 }
             }
             echo $html;
@@ -772,7 +628,8 @@ class ProductController extends Controller
                         ->with(compact('variation_templates', 'profit_percent', 'action'));
             }
         } elseif ($request->input('action') == "edit" || $request->input('action') == "duplicate") {
-            $product_id = $request->input('product_id');
+            $product_id = Product::where('business_id', $business_id)
+                                ->findOrFail($request->input('product_id'))->id;
             if ($request->input('type') == 'single') {
                 $product_deatails = ProductVariation::where('product_id', $product_id)
                                                     ->with(['variations'])
@@ -847,9 +704,9 @@ class ProductController extends Controller
         $business = Business::findorfail($business_id);
         $profit_percent = $business->default_profit_percent;
 
-        $template = VariationTemplate::where('id', $request->input('template_id'))
+        $template = VariationTemplate::where('business_id', $business_id)
                                                 ->with(['values'])
-                                                ->first();
+                                                ->findOrFail($request->input('template_id'));
         $row_index = $request->input('row_index');
 
         return view('product.partials.product_variation_template')
@@ -1082,8 +939,13 @@ class ProductController extends Controller
             abort(403, 'Unauthorized action.');
         }
         
+        $business_id = $request->session()->get('user.business_id');
+
+        if ($error = $this->validateProduct($request, $business_id)) {
+            return ['success' => 0, 'msg' => $error];
+        }
+
         try {
-            $business_id = $request->session()->get('user.business_id');
             $product_details = $request->only(['name', 'brand_id', 'unit_id', 'category_id', 'sub_category_id','tax', 'barcode_type','tax_type', 'sku',
                 'alert_quantity', 'type']);
             $product_details['type'] = empty($product_details['type']) ? 'single' : $product_details['type'];
@@ -1109,19 +971,9 @@ class ProductController extends Controller
                 $product_details['enable_sr_no'] = 1 ;
             }
             
-            if ($request->hasFile('image') && $request->file('image')->isValid()) {
-                
-                // dd()
-                if ($request->image->getSize() <= config('constants.image_size_limit')) {
-                    $new_file_name = time() . '_' . $request->image->getClientOriginalName();
-                    $image_path = config('constants.product_img_path');
-                    $path = $request->image->storeAs($image_path, $new_file_name);
-                    if ($path) {
-                        $product_details['image'] = $new_file_name;
-                    }
-                }
+            if ($request->hasFile('image')) {
+                $product_details['image'] = $this->storeProductImage($request->file('image'));
             }
-            
             DB::beginTransaction();
 
             $product = Product::create($product_details);
@@ -1184,35 +1036,19 @@ class ProductController extends Controller
         }
 
         $business_id = request()->session()->get('user.business_id');
-    
-        $stocks =  DB::table('variation_location_details') ->select('qty_available')
-                        ->where('product_id','=', $id)
-                        ->get();
 
-        $flag = 0;
-        foreach ($stocks as $stock) {
-            $flag+=$stock->qty_available;
+        $product = Product::where('business_id', $business_id)
+                            ->with(['product_image', 'brand', 'unit', 'category', 'sub_category', 'product_tax', 'variations', 'variation_location_details', 'variations.product_variation', 'variations.group_prices', 'variations.variation_location_details'])
+                            ->findOrFail($id);
+
+        //Total stock and average purchase rate of the remaining stock
+        $flag = $product->variation_location_details->sum('qty_available');
+        $final_average = (float) DB::table('purchase_lines')
+                        ->where('product_id', $product->id)
+                        ->sum(DB::raw('(quantity - quantity_sold) * purchase_price'));
+        if ($flag != 0) {
+            $final_average /= $flag;
         }
-        //Code For Average rate Counter
-        
-        $average =  DB::table('purchase_lines') 
-                        ->select('quantity','purchase_price','quantity_sold')
-                        ->where('product_id','=', $id)
-                        ->get();
-        $final_average=0;
-        foreach ($average as $data) {
-            $final_average+=($data->quantity - $data->quantity_sold)*$data->purchase_price;
-        }
-        if($flag!=0){
-            $final_average/=$flag;
-        }
-      
-        $product = Product::with('product_image')
-                            ->where('business_id', $business_id)
-                            ->where('id', $id)
-                            ->with(['brand', 'unit', 'category', 'sub_category', 'product_tax', 'variations','variation_location_details', 'variations.product_variation', 'variations.group_prices'])
-                            ->first();
-        
         $price_groups = SellingPriceGroup::where('business_id', $business_id)->pluck('name', 'id');
 
         $allowed_group_prices = [];
@@ -1259,15 +1095,13 @@ class ProductController extends Controller
 
                 $products = Product::where('business_id', $business_id)
                                     ->whereIn('id', $selected_rows)
-                                    ->with('purchase_lines')
                                     ->get();
-                $deletable_products = [];
 
                 DB::beginTransaction();
 
                 foreach ($products as $product) {
-                    //Delete if no purchase found
-                    if (empty($product->purchase_lines->toArray())) {
+                    //Delete only products with no transaction history
+                    if (!$this->deletionBlocker($business_id, $product->id)) {
                         //Delete variation location details
                         VariationLocationDetails::where('product_id', $product->id)
                                                     ->delete();
@@ -1338,11 +1172,12 @@ class ProductController extends Controller
             $product = Product::where('business_id', $business_id)
                             ->with(['variations'])
                             ->findOrFail($request->input('product_id'));
+            $price_group_ids = SellingPriceGroup::where('business_id', $business_id)->pluck('id')->all();
             DB::beginTransaction();
             foreach ($product->variations as $variation) {
                 $variation_group_prices = [];
-                foreach ($request->input('group_prices') as $key => $value) {
-                    if (isset($value[$variation->id])) {
+                foreach ($request->input('group_prices', []) as $key => $value) {
+                    if (in_array($key, $price_group_ids) && isset($value[$variation->id])) {
                         $variation_group_price =
                         VariationGroupPrice::where('variation_id', $variation->id)
                                             ->where('price_group_id', $key)
@@ -1400,9 +1235,8 @@ class ProductController extends Controller
         $business_id = request()->session()->get('user.business_id');
 
         $product = Product::where('business_id', $business_id)
-                            ->where('id', $id)
                             ->with(['variations', 'variations.product_variation', 'variations.group_prices'])
-                            ->first();
+                            ->findOrFail($id);
 
         $price_groups = SellingPriceGroup::where('business_id', $business_id)->pluck('name', 'id');
 
@@ -1422,5 +1256,126 @@ class ProductController extends Controller
         }
 
         return view('product.view-product-group-prices')->with(compact('product', 'allowed_group_prices', 'group_price_details'));
+    }
+
+    /**
+     * Search by name or SKU.
+     */
+    private function applySearch($query, $term)
+    {
+        if ($term === null || $term === '') {
+            return;
+        }
+
+        $query->where(function ($q) use ($term) {
+            $q->where('products.name', 'like', '%' . $term . '%')
+                ->orWhere('products.sku', 'like', '%' . $term . '%');
+        });
+    }
+
+    /**
+     * Locations whose stock may be counted. Null means every location.
+     */
+    private function stockLocationIds($location_id = null)
+    {
+        $permitted = User::permitted_locations();
+
+        if (empty($location_id)) {
+            return $permitted == 'all' ? null : $permitted;
+        }
+
+        return $permitted == 'all' ? [$location_id] : array_values(array_intersect($permitted, [$location_id]));
+    }
+
+    private function listRelations($location_ids)
+    {
+        return [
+            'brand', 'unit', 'category', 'sub_category',
+            'variation_location_details' => function ($q) use ($location_ids) {
+                if ($location_ids !== null) {
+                    $q->whereIn('location_id', $location_ids);
+                }
+            },
+        ];
+    }
+
+    /**
+     * Validates product input. Returns the first error message, or null.
+     */
+    private function validateProduct(Request $request, $business_id, $product = null)
+    {
+        $image = 'file|mimetypes:image/jpeg,image/png,image/gif,image/webp,image/bmp|max:'
+                    . (int) ceil(config('constants.image_size_limit') / 1000);
+
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:191',
+            'unit_id' => 'required|integer',
+            'sku' => ($product ? 'required' : 'nullable') . '|string|max:191',
+            'type' => 'nullable|in:single,variable',
+            'image' => 'nullable|' . $image,
+            'images.*' => $image,
+        ]);
+
+        if ($validator->fails()) {
+            return $validator->errors()->first();
+        }
+
+        //Check the SKU only when it is new, so old duplicates stay editable
+        $sku = $request->input('sku');
+        if (!empty($sku) && (!$product || $sku !== $product->sku)) {
+            $exists = Product::where('business_id', $business_id)
+                            ->where('sku', $sku)
+                            ->when($product, function ($q) use ($product) {
+                                $q->where('id', '!=', $product->id);
+                            })
+                            ->exists();
+            if ($exists) {
+                return __('validation.unique', ['attribute' => 'SKU']);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Saves an already validated image. The name and extension are generated
+     * here so that nothing from the client reaches the file system.
+     */
+    private function storeProductImage($file)
+    {
+        $name = time() . '_' . \Illuminate\Support\Str::random(16) . '.' . $file->guessExtension();
+
+        if (!$file->storeAs(config('constants.product_img_path'), $name)) {
+            throw new \RuntimeException('Unable to store product image.');
+        }
+
+        return $name;
+    }
+
+    /**
+     * Returns why a product cannot be deleted, or null if it can.
+     */
+    private function deletionBlocker($business_id, $product_id)
+    {
+        $purchase_lines = function () use ($business_id, $product_id) {
+            return PurchaseLine::join('transactions as T', 'purchase_lines.transaction_id', '=', 'T.id')
+                        ->where('T.business_id', $business_id)
+                        ->where('purchase_lines.product_id', $product_id);
+        };
+
+        if (TransactionSellLine::where('product_id', $product_id)->exists()) {
+            return 'This product has sales or stock transfers, so it cannot be deleted.';
+        }
+        if ($purchase_lines()->where('T.type', '!=', 'opening_stock')->exists()) {
+            return __('lang_v1.purchase_already_exist');
+        }
+        if ($purchase_lines()->where('purchase_lines.quantity_sold', '>', 0)->exists()) {
+            return __('lang_v1.opening_stock_sold');
+        }
+        if ($purchase_lines()->where('purchase_lines.quantity_adjusted', '>', 0)->exists()) {
+            return __('lang_v1.stock_adjusted');
+        }
+
+        return null;
     }
 }

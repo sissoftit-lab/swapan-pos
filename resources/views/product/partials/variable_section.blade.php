@@ -15,7 +15,7 @@
 		</tr>
 	</thead>
     <tbody>
-        @foreach($products as $product)
+        @forelse($products as $product)
         <tr data-href="{{action('ProductController@view', [$product->id]) }}" role="row" class="odd">
             <td>
                 @if($product->image)
@@ -45,18 +45,23 @@
                         </li>
                     
 
+                        @can('product.update')
                         <li>
                             <a href="{{action('ProductController@edit', [$product->id])}}"><i class="glyphicon glyphicon-edit"></i>Edit</a>
                         </li>
+                        @endcan
                     
 
+                        @can('product.delete')
                         <li><a href="{{action('ProductController@destroy', [$product->id]) }}" class="delete-product"><i class="fa fa-trash"></i>delete </a></li>
+                        @endcan
                         <li class="divider"></li>
                         <li>
                             <a  data-href="{{action('OpeningStockController@add', ['product_id' => $product->id]) }}" class="add-opening-stock"><i class="fa fa-database"></i> Add or edit opening stock
                             </a>
                         </li>
            
+                        @can('product.create')
                         <li>
                             <a href="{{action('ProductController@addSellingPrices', [$product->id]) }}">
                                 <i class="fa fa-money"></i>Selling Price
@@ -64,15 +69,20 @@
                         </li>
                         
                         <li>
-                            <a href="{{action('ProductController@create', ['d' => $product->id])}}"><i class="fa fa-copy"> Duplicate Product</i>
+                            <a href="{{action('ProductController@create', ['d' => $product->id])}}"><i class="fa fa-copy"></i> Duplicate Product
                             </a>
                         </li>
+                        @endcan
 
                     </ul>
                 </div>
             </td>           
         </tr>
-        @endforeach
+        @empty
+        <tr>
+            <td colspan="10" class="alert alert-danger">No products found!</td>
+        </tr>
+        @endforelse
     </tbody>
     <tfoot>
         
