@@ -94,10 +94,8 @@ class StockAdjustmentController extends Controller
             }
             
             return Datatables::of($stock_adjustments)
-                ->addColumn('action', '
-                    <a type="button" href="{{action("StockAdjustmentController@edit", [$id]) }}" class="btn btn-success btn-xs"><i class="glyphicon glyphicon-edit"></i>
-                    @lang("messages.edit")</a>
-
+                ->addColumn('action', 
+                    '
                     <button type="button" title="{{__("stock_adjustment.view_details") }}" class="btn btn-primary btn-xs view_stock_adjustment"><i class="fa fa-eye-slash" aria-hidden="true"></i></button> &nbsp;
                     <button type="button" data-href="{{  action("StockAdjustmentController@destroy", [$id]) }}" class="btn btn-danger btn-xs delete_stock_adjustment ' . $hide . '"><i class="fa fa-trash" aria-hidden="true"></i> @lang("messages.delete")</button>
 
