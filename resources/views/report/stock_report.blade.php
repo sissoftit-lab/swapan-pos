@@ -88,7 +88,9 @@
                                 <th> Total Unit Transfer</th>
                                 <th> Total Unit Adjustment</th>
                                 <th> Total Unit Stock</th>
-                                <th>@lang('lang_v1.total_amount')</th>
+                                <th>Total Purcahse Amount</th>
+                                <th>Sell Price</th>
+                                <th>Total Sell Amount</th>
                             </tr>
                         </thead>
                         <tfoot>
@@ -101,6 +103,8 @@
                                 <td id="footer_total_adjustment"></td>
                                 <td id="footer_total_stock"></td>
                                 <td><span class="display_currency" id="footer_total_amount" data-currency_symbol ="true"></span></td>
+                                <td></td>
+                                <td><span class="display_currency" id="footer_total_sell_price" data-currency_symbol ="true"></span></td>
                             </tr>
                         </tfoot>
                     </table>

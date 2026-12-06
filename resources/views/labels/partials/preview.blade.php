@@ -1,6 +1,9 @@
 <div id="preview_body">
 @php
 	$loop_count = 0;
+	$barcode_cache = []; // generate each barcode PNG once per product, not once per sticker
+	$stickers_in_row = max((int) $barcode_details->stickers_in_one_row, 1);
+	$stickers_in_sheet = max((int) $barcode_details->stickers_in_one_sheet, 1);
 
 	// ---- Auto-scale content to the sticker size (works for 25mm - 38mm and any other size) ----
 	$sticker_w_px = max(($barcode_details->width * 0.97) * 96, 20);
@@ -26,10 +29,10 @@
 	@while($details['qty'] > 0)
 		@php
 			$loop_count += 1;
-			$is_new_row = (!$barcode_details->is_continuous) && (($loop_count == 1) || ($loop_count % $barcode_details->stickers_in_one_row) == 1) ? true : false;
+			$is_new_row = (!$barcode_details->is_continuous) && (($loop_count == 1) || ($loop_count % $stickers_in_row) == 1) ? true : false;
 		@endphp
 
-		@if(($barcode_details->is_continuous && $loop_count == 1) || (!$barcode_details->is_continuous && ($loop_count % $barcode_details->stickers_in_one_sheet) == 1))
+		@if(($barcode_details->is_continuous && $loop_count == 1) || (!$barcode_details->is_continuous && ($loop_count % $stickers_in_sheet) == 1))
 			{{-- Actual Paper --}}
 			<div style="@if(!$barcode_details->is_continuous) height:{{$barcode_details->paper_height}}in !important; @else height:100% !important; @endif width:{{$barcode_details->paper_width}}in !important; line-height: 1.1 !important;" class="label-border-outer">
 
@@ -37,9 +40,9 @@
 			<div style="margin-top:{{$barcode_details->top_margin}}in !important; margin-left:{{$barcode_details->left_margin}}in !important; margin-right:{{$barcode_details->left_margin}}in !important;" class="label-border-internal">
 		@endif
 
-		@if((!$barcode_details->is_continuous) && ($loop_count % $barcode_details->stickers_in_one_sheet) <= $barcode_details->stickers_in_one_row)
+		@if((!$barcode_details->is_continuous) && ($loop_count % $stickers_in_sheet) <= $stickers_in_row)
 			@php $first_row = true @endphp
-		@elseif($barcode_details->is_continuous && ($loop_count <= $barcode_details->stickers_in_one_row) )
+		@elseif($barcode_details->is_continuous && ($loop_count <= $stickers_in_row) )
 			@php $first_row = true @endphp
 		@else
 			@php $first_row = false @endphp
@@ -67,7 +70,7 @@
 			@endif
 
 			{{-- Barcode: bar width 1 + CSS width 100% keeps it inside the sticker at any size --}}
-			<img style="display:block; width:{{floor($inner_w_px)}}px; max-width:100%; height:{{$barcode_h_px}}px; object-fit:fill; opacity:1;" src="data:image/png;base64,{{DNS1D::getBarcodePNG($details['details']->sub_sku, $details['details']->barcode_type, 2, 60, array(0, 0, 0), false)}}">
+			<img style="display:block; width:{{floor($inner_w_px)}}px; max-width:100%; height:{{$barcode_h_px}}px; object-fit:fill; opacity:1;" src="data:image/png;base64,{{ $barcode_cache[$details['details']->sub_sku . '|' . $details['details']->barcode_type] ??= DNS1D::getBarcodePNG($details['details']->sub_sku, $details['details']->barcode_type, 2, 60, array(0, 0, 0), false) }}">
 
 			{{-- Price --}}
 			@if(!empty($print['price']))
@@ -85,7 +88,7 @@
 		</div>
 		</div>
 
-		@if(!$barcode_details->is_continuous && ($loop_count % $barcode_details->stickers_in_one_sheet) == 0)
+		@if(!$barcode_details->is_continuous && ($loop_count % $stickers_in_sheet) == 0)
 			{{-- Actual Paper --}}
 			</div>
 
@@ -99,7 +102,7 @@
 	@endwhile
 @endforeach
 
-@if($barcode_details->is_continuous || ($loop_count % $barcode_details->stickers_in_one_sheet) != 0)
+@if($barcode_details->is_continuous || ($loop_count % $stickers_in_sheet) != 0)
 	{{-- Actual Paper --}}
 	</div>
 

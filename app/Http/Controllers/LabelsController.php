@@ -89,26 +89,49 @@ class LabelsController extends Controller
     {
         if ($request->ajax()) {
             try {
-                $products = $request->get('products');
-                $print = $request->get('print');
+                $products = $request->get('products', []);
+                $print = $request->get('print', []);
                 $barcode_setting = $request->get('barcode_setting');
                 $business_id = $request->session()->get('user.business_id');
 
-                $barcode_details = Barcode::find($barcode_setting);
-                //print_r($barcode_details);exit;
+                $barcode_details = Barcode::where(function ($q) use ($business_id) {
+                    $q->where('business_id', $business_id)->orWhereNull('business_id');
+                })->find($barcode_setting);
+
+                if (empty($products) || empty($barcode_details)) {
+                    return ['html' => '', 'success' => false, 'msg' => __('lang_v1.barcode_label_error')];
+                }
+
                 $business_name = $request->session()->get('business.name');
+
+                // Merge duplicate variations so each barcode is built once
+                $merged = [];
+                foreach ($products as $value) {
+                    $qty = max((int) ($value['quantity'] ?? 0), 0);
+                    if ($qty < 1 || empty($value['variation_id'])) {
+                        continue;
+                    }
+                    $merged[$value['variation_id']] = ($merged[$value['variation_id']] ?? 0) + $qty;
+                }
 
                 $product_details = [];
                 $total_qty = 0;
-                foreach ($products as $value) {
-                    $details = $this->productUtil->getDetailsFromVariation($value['variation_id'], $business_id, null, false);
-                    $product_details[] = ['details' => $details, 'qty' => $value['quantity']];
-                    $total_qty += $value['quantity'];
+                foreach ($merged as $variation_id => $qty) {
+                    $details = $this->productUtil->getDetailsFromVariation($variation_id, $business_id, null, false);
+                    if (empty($details)) {
+                        continue;
+                    }
+                    $product_details[] = ['details' => $details, 'qty' => $qty];
+                    $total_qty += $qty;
+                }
+
+                if ($total_qty < 1) {
+                    return ['html' => '', 'success' => false, 'msg' => __('lang_v1.barcode_label_error')];
                 }
 
                 $page_height = null;
                 if ($barcode_details->is_continuous) {
-                    $rows = ceil($total_qty/$barcode_details->stickers_in_one_row) + 0.4;
+                    $rows = ceil($total_qty / max((int) $barcode_details->stickers_in_one_row, 1)) + 0.4;
                     $barcode_details->paper_height = $barcode_details->top_margin + ($rows*$barcode_details->height) + ($rows*$barcode_details->row_distance);
                 }
 

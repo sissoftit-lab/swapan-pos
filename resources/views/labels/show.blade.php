@@ -40,7 +40,7 @@
 						<thead>
 							<tr>
 								<th class="col-sm-8">@lang( 'barcode.products' )</th>
-								<th class="col-sm-4">@lang( 'barcode.no_of_labels' )</th>
+								<th class="col-sm-3">@lang( 'barcode.no_of_labels' )</th><th style="width:40px"></th>
 							</tr>
 						</thead>
 						<tbody>

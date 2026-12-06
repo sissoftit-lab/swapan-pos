@@ -1396,7 +1396,9 @@ class ReportController extends Controller
                 'units.short_name as unit',
                 'products.enable_stock as enable_stock',
                 'products.id as DT_RowId',
-                'V.default_purchase_price'
+                'V.default_purchase_price',
+                'V.default_sell_price as sell_price',
+                DB::raw("SUM(vld.qty_available * V.default_sell_price) as total_sell_price")
             )->groupBy('products.id');
 
             return Datatables::of($products)
@@ -1408,7 +1410,19 @@ class ReportController extends Controller
                         return 'N/A';
                     }
                 })
-                
+
+                ->editColumn('sell_price', function ($row) {
+                    if ($row->type == 'single') {
+                        return '<span class="display_currency" data-currency_symbol=true>' . (float)$row->sell_price . '</span>';
+                    }
+                    return '';
+                })
+
+                ->editColumn('total_sell_price', function ($row) {
+                    $price = (float)$row->total_sell_price;
+                    return '<span class="display_currency total_sell_price" data-currency_symbol=false data-orig-value="' . $price . '" >' . $price . '</span> ';
+                })
+
                 ->editColumn('total_transfer', function ($row) {
                  
                     $stock = $row->total_transfer ? $row->total_transfer : 0 ;
@@ -1463,7 +1477,7 @@ class ReportController extends Controller
                 ->removeColumn('enable_stock')
                 ->removeColumn('unit')
                 ->removeColumn('id')
-                ->rawColumns(['default_purchase_price', 'total_transfer', 'total_sold','total_adjustment', 'stock','total_stock','mrp_price'])
+                ->rawColumns(['default_purchase_price', 'total_transfer', 'total_sold','total_adjustment', 'stock','total_stock','mrp_price','sell_price','total_sell_price'])
                 ->make(true);
         }
 
