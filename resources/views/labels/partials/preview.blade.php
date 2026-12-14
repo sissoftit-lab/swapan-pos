@@ -91,7 +91,7 @@
 
 				$top_font = max(min(floor($top_px * 0.9), 13), 6);
 				$bottom_font = max(min(floor($bottom_px * 0.9), 13), 6);
-				$price_font = max(min(floor($bottom_px), 16), 7);
+				$price_font = max(min(floor($bottom_px), 13), 7);
 
 				$line_style = 'display:block; flex:none; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
 			@endphp
