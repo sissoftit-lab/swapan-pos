@@ -650,8 +650,8 @@ class ReportController extends Controller
         $data = $this->incomeExpenditureData($business_id, $location_id, $start, $end, $start);
 
         //Cash carried forward from before the start date
-        //Less 40 lakh from the previous hand cash so total income starts from zero
-        $data['opening_cash'] = $this->cashBefore($business_id, $start, $location_id) - 4000000;
+        //Add 40 lakh to the previous hand cash
+        $data['opening_cash'] = $this->cashBefore($business_id, $start, $location_id) + 4000000;
         $data['total_income'] += $data['opening_cash'];
         $data['cash_in_hand'] += $data['opening_cash'];
 
