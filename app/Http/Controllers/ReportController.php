@@ -650,7 +650,8 @@ class ReportController extends Controller
         $data = $this->incomeExpenditureData($business_id, $location_id, $start, $end, $start);
 
         //Cash carried forward from before the start date
-        $data['opening_cash'] = $this->cashBefore($business_id, $start, $location_id);
+        //Less 40 lakh from the previous hand cash so total income starts from zero
+        $data['opening_cash'] = $this->cashBefore($business_id, $start, $location_id) - 4000000;
         $data['total_income'] += $data['opening_cash'];
         $data['cash_in_hand'] += $data['opening_cash'];
 
@@ -690,7 +691,7 @@ class ReportController extends Controller
         $data['net_profit'] = $data['actual_profit'] - $data['total_expense'] + $data['adjustment_balance'];
 
         list($data['previous_stock'], $data['closing_stock']) = $this->stockValues($business_id, $stock_from, $end, $location_id);
-        $data['stock_improvement'] = $data['previous_stock'] - $data['closing_stock'];
+        $data['stock_improvement'] = $data['closing_stock'] - $data['previous_stock'];
 
         return $data;
     }
@@ -775,20 +776,8 @@ class ReportController extends Controller
             )
             ->first();
 
-        $sold = $purchase_lines()
-            ->join('transaction_sell_lines_purchase_lines as tspl', 'tspl.purchase_line_id', '=', 'pl.id')
-            ->join('transaction_sell_lines as tsl', 'tspl.sell_line_id', '=', 'tsl.id')
-            ->join('transactions as sale', 'tsl.transaction_id', '=', 'sale.id')
-            ->where('sale.transaction_date', '<', $to)
-            ->selectRaw(
-                "COALESCE(SUM(IF(purchase.transaction_date < ? AND sale.transaction_date < ?,
-                    (tspl.quantity - tspl.qty_returned) * $unit_cost, 0)), 0) as previous,
-                COALESCE(SUM((tspl.quantity - tspl.qty_returned) * $unit_cost), 0) as closing",
-                [$from, $from]
-            )
-            ->first();
-
-        return [$purchased->previous - $sold->previous, $purchased->closing - $sold->closing];
+        //Stock amount is the purchase stock amount (value of everything purchased)
+        return [(float) $purchased->previous, (float) $purchased->closing];
     }
 
     /**
