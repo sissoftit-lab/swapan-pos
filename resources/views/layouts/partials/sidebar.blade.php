@@ -392,6 +392,7 @@
               
               @can('stock_report.view')
                 <li class="{{ $request->segment(2) == 'stock-report' ? 'active' : '' }}" ><a href="{{action('ReportController@getStockReport')}}"><i class="fa fa-hourglass-half" aria-hidden="true"></i>@lang('report.stock_report')</a></li>
+                <li class="{{ $request->segment(2) == 'daily-stock-report' ? 'active' : '' }}" ><a href="{{action('ReportController@getDailyStockReport')}}"><i class="fa fa-calendar"></i> Daily Stock Report</a></li>
                 <li class="{{ $request->segment(2) == 'variation-wise-stock' ? 'active' : '' }}" ><a href="{{action('ReportController@variationWiseStock')}}"><i class="fa fa-hourglass-half" aria-hidden="true"></i> Size Wise Stock</a></li>
               @endcan
               

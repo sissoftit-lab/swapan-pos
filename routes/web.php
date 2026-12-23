@@ -273,6 +273,7 @@ Route::middleware(['auth', 'SetSessionData', 'language', 'timezone'])->group(fun
     Route::get('/reports/customer-supplier', [ReportController::class, 'getCustomerSuppliers']);
     Route::get('/reports/report-supplier', [ReportController::class, 'getSuppliers']);
     Route::get('/reports/stock-report', [ReportController::class, 'getStockReport']);
+    Route::get('/reports/daily-stock-report', [ReportController::class, 'getDailyStockReport']);
     
     //moinul
     Route::get('/reports/physical-stock-report', [ReportController::class, 'getPhysicalStockReport']);

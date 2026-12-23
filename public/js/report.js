@@ -162,6 +162,8 @@ $(document).ready( function(){
                             {data: 'total_transfer', name: 'total_transfer', searchable: false},
                             {data: 'total_adjustment', name: 'total_adjustment', searchable: false},
                             {data: 'total_stock', name: 'total_stock', searchable: false},
+                            {data: 'purchase_unit_price', name: 'purchase_unit_price', searchable: false},
+                            {data: 'stock_value_pup', name: 'stock_value_pup', searchable: false},
                             {data: 'mrp_price', name: 'mrp_price', searchable: false},
                             {data: 'sell_price', name: 'V.default_sell_price', searchable: false},
                             {data: 'total_sell_price', name: 'total_sell_price', searchable: false}
@@ -177,6 +179,7 @@ $(document).ready( function(){
                             $('#footer_total_adjustment').html(__sum_stock($('#stock_report_table'), 'total_adjustment'));
                             $('#footer_total_transfer').html(__sum_stock($('#stock_report_table'), 'total_transfer'));
                             $('#footer_total_sold').html(__sum_stock($('#stock_report_table'), 'total_sold'));
+                            $('#footer_stock_value_pup').html(__sum_stock($('#stock_report_table'), 'stock_value_pup'));
                             $('#footer_total_amount').html(__sum_stock($('#stock_report_table'), 'mrp_price'));
                             $('#footer_total_sell_price').html(__sum_stock($('#stock_report_table'), 'total_sell_price'));
                             __currency_convert_recursively($('#stock_report_table'));

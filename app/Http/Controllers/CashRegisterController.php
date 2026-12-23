@@ -209,6 +209,18 @@ class CashRegisterController extends Controller
             CashRegister::where('user_id', $user_id)
                                 ->where('status', 'open')
                                 ->update($input);
+
+            //Track today's location wise stock (opening, purchase, sell, adjustment, closing)
+            try {
+                (new \App\Utils\DailyStockUtil)->snapshotBusiness(
+                    $request->session()->get('user.business_id'),
+                    date('Y-m-d'),
+                    $user_id
+                );
+            } catch (\Exception $e) {
+                \Log::emergency("Daily stock snapshot failed. File:" . $e->getFile(). "Line:" . $e->getLine(). "Message:" . $e->getMessage());
+            }
+
             $output = ['success' => 1,
                             'msg' => __('cash_register.close_success')
                         ];

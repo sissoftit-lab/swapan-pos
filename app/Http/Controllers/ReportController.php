@@ -651,6 +651,27 @@ class ReportController extends Controller
 
         //Cash carried forward from before the start date
         //Add 40 lakh to the previous hand cash
+        //Previous / closing stock from the daily stock snapshots (taken when the register is closed)
+        $snapshots = \App\Models\DailyStockSnapshot::where('business_id', $business_id)
+            ->whereBetween('stock_date', [$start, $end]);
+        $permitted_locations = auth()->user()->permitted_locations();
+        if ($permitted_locations != 'all') {
+            $snapshots->whereIn('location_id', $permitted_locations);
+        }
+        if (!empty($location_id)) {
+            $snapshots->where('location_id', $location_id);
+        }
+        $by_location = $snapshots->orderBy('stock_date')->get()->groupBy('location_id');
+        if ($by_location->isNotEmpty()) {
+            $data['previous_stock'] = (float) $by_location->sum(function ($rows) {
+                return $rows->first()->opening_value;
+            });
+            $data['closing_stock'] = (float) $by_location->sum(function ($rows) {
+                return $rows->last()->total_stock_value;
+            });
+            $data['stock_improvement'] = $data['closing_stock'] - $data['previous_stock'];
+        }
+
         $data['opening_cash'] = $this->cashBefore($business_id, $start, $location_id) + 4000000;
         $data['total_income'] += $data['opening_cash'];
         $data['cash_in_hand'] += $data['opening_cash'];
@@ -1270,6 +1291,102 @@ class ReportController extends Controller
      */
      
     
+    public function getDailyStockReport(Request $request)
+    {
+        if (!auth()->user()->can('stock_report.view')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $business_id = $request->session()->get('user.business_id');
+
+        if ($request->ajax() && $request->input('summary')) {
+            $periods = [
+                'yesterday' => [date('Y-m-d', strtotime('-1 day')), date('Y-m-d', strtotime('-1 day'))],
+                'today' => [date('Y-m-d'), date('Y-m-d')],
+                'this_month' => [date('Y-m-01'), date('Y-m-t')],
+                'selected' => [$request->input('start_date') ?: date('Y-m-01'), $request->input('end_date') ?: date('Y-m-t')],
+            ];
+            $out = [];
+            foreach ($periods as $key => $range) {
+                $q = \App\Models\DailyStockSnapshot::where('business_id', $business_id)
+                    ->whereBetween('stock_date', $range);
+                if (!empty($request->input('location_id'))) {
+                    $q->where('location_id', $request->input('location_id'));
+                }
+                $rows = $q->orderBy('stock_date')->get()->groupBy('location_id');
+
+                $s = ['prev_qty' => 0, 'prev_val' => 0, 'sell_qty' => 0, 'sell_val' => 0,
+                      'purchase_qty' => 0, 'purchase_val' => 0, 'adj_qty' => 0, 'adj_val' => 0,
+                      'cur_qty' => 0, 'cur_val' => 0];
+                foreach ($rows as $loc_rows) {
+                    $first = $loc_rows->first();
+                    $last = $loc_rows->last();
+                    $s['prev_qty'] += $first->opening_stock;
+                    $s['prev_val'] += $first->opening_value;
+                    $s['cur_qty'] += $last->closing_stock;
+                    $s['cur_val'] += $last->total_stock_value;
+                    $s['sell_qty'] += $loc_rows->sum('total_sell');
+                    $s['sell_val'] += $loc_rows->sum('sell_value');
+                    $s['purchase_qty'] += $loc_rows->sum('total_purchase');
+                    $s['purchase_val'] += $loc_rows->sum('purchase_value');
+                    $s['adj_qty'] += $loc_rows->sum('total_adjustment');
+                    $s['adj_val'] += $loc_rows->sum('adjustment_value');
+                }
+                $s['improve_qty'] = $s['cur_qty'] - $s['prev_qty'];
+                $s['improve_val'] = $s['cur_val'] - $s['prev_val'];
+                $s['has_data'] = $rows->isNotEmpty();
+                $s['label'] = $range[0] == $range[1] ? date('d-m-Y', strtotime($range[0])) : date('d-m-Y', strtotime($range[0])) . ' ~ ' . date('d-m-Y', strtotime($range[1]));
+                $out[$key] = array_map(function ($v) { return is_numeric($v) ? round($v, 2) : $v; }, $s);
+            }
+            return response()->json($out);
+        }
+
+        if ($request->ajax()) {
+            $query = \App\Models\DailyStockSnapshot::join('business_locations as bl', 'bl.id', '=', 'daily_stock_snapshots.location_id')
+                ->where('daily_stock_snapshots.business_id', $business_id)
+                ->select('daily_stock_snapshots.*', 'bl.name as location_name');
+
+            if (!empty($request->input('start_date')) && !empty($request->input('end_date'))) {
+                $query->whereBetween('daily_stock_snapshots.stock_date', [$request->input('start_date'), $request->input('end_date')]);
+            }
+            if (!empty($request->input('location_id'))) {
+                $query->where('daily_stock_snapshots.location_id', $request->input('location_id'));
+            }
+
+            $totals = (clone $query)->selectRaw('SUM(total_purchase) as tp, SUM(total_sell) as ts, SUM(total_adjustment) as ta, SUM(purchase_value) as pv, SUM(sell_value) as sv, SUM(adjustment_value) as av')
+                ->reorder()->first();
+
+            return Datatables::of($query)
+                ->editColumn('stock_date', function ($row) {
+                    return \Carbon\Carbon::parse($row->stock_date)->format('d-m-Y');
+                })
+                ->editColumn('opening_stock', '{{(float)$opening_stock}}')
+                ->editColumn('total_purchase', '{{(float)$total_purchase}}')
+                ->editColumn('total_sell', '{{(float)$total_sell}}')
+                ->editColumn('total_adjustment', '{{(float)$total_adjustment}}')
+                ->editColumn('closing_stock', '<strong>{{(float)$closing_stock}}</strong>')
+                ->editColumn('opening_value', function ($row) { return number_format($row->opening_value, 2); })
+                ->editColumn('purchase_value', function ($row) { return number_format($row->purchase_value, 2); })
+                ->editColumn('sell_value', function ($row) { return number_format($row->sell_value, 2); })
+                ->editColumn('adjustment_value', function ($row) { return number_format($row->adjustment_value, 2); })
+                ->editColumn('total_stock_value', function ($row) { return '<strong>' . number_format($row->total_stock_value, 2) . '</strong>'; })
+                ->with('footer', [
+                    'total_purchase' => (float) $totals->tp,
+                    'total_sell' => (float) $totals->ts,
+                    'total_adjustment' => (float) $totals->ta,
+                    'purchase_value' => number_format($totals->pv, 2),
+                    'sell_value' => number_format($totals->sv, 2),
+                    'adjustment_value' => number_format($totals->av, 2),
+                ])
+                ->rawColumns(['closing_stock', 'total_stock_value'])
+                ->make(true);
+        }
+
+        $business_locations = BusinessLocation::forDropdown($business_id, true);
+
+        return view('report.daily_stock_report', compact('business_locations'));
+    }
+
     public function getStockReport(Request $request)
     {
         set_time_limit(0);
@@ -1359,7 +1476,8 @@ class ReportController extends Controller
                         WHERE transactions.type = 'sell' AND transactions.status = 'final' AND $tx_scope
                         GROUP BY TSL.product_id";
 
-            $total_stock_sql = "SELECT TPL.product_id, SUM(TPL.quantity) AS total_stock
+            $total_stock_sql = "SELECT TPL.product_id, SUM(TPL.quantity) AS total_stock,
+                        SUM(TPL.quantity * TPL.purchase_price) / NULLIF(SUM(TPL.quantity), 0) AS purchase_unit_price
                         FROM transactions
                         INNER JOIN purchase_lines AS TPL ON TPL.transaction_id = transactions.id
                         WHERE transactions.type IN ('purchase', 'purchase_transfer') AND $tx_scope
@@ -1375,6 +1493,8 @@ class ReportController extends Controller
                 DB::raw("MAX(agg_adjustment.total_adjustment) as total_adjustment"),
                 DB::raw("MAX(agg_sold.total_sold) as total_sold"),
                 DB::raw("MAX(agg_stock.total_stock) as total_stock"),
+                DB::raw("MAX(agg_stock.purchase_unit_price) as purchase_unit_price"),
+                DB::raw("SUM(vld.qty_available) * MAX(agg_stock.purchase_unit_price) as stock_value_pup"),
 
                 DB::raw("SUM(vld.qty_available) as stock"),
                 DB::raw("SUM(vld.qty_available * V.default_purchase_price) as mrp_price"),
@@ -1443,6 +1563,15 @@ class ReportController extends Controller
                 })
                 
                 
+                ->editColumn('purchase_unit_price', function ($row) {
+                    return '<span class="display_currency" data-currency_symbol=true>' . (float)$row->purchase_unit_price . '</span>';
+                })
+
+                ->editColumn('stock_value_pup', function ($row) {
+                    $value = (float)$row->stock_value_pup;
+                    return '<span class="display_currency stock_value_pup" data-currency_symbol=false data-orig-value="' . $value . '">' . $value . '</span>';
+                })
+
                 ->editColumn('mrp_price', function ($row) {
                     $price= $row->mrp_price;
                     
@@ -1466,7 +1595,7 @@ class ReportController extends Controller
                 ->removeColumn('enable_stock')
                 ->removeColumn('unit')
                 ->removeColumn('id')
-                ->rawColumns(['default_purchase_price', 'total_transfer', 'total_sold','total_adjustment', 'stock','total_stock','mrp_price','sell_price','total_sell_price'])
+                ->rawColumns(['default_purchase_price', 'total_transfer', 'total_sold','total_adjustment', 'stock','total_stock','purchase_unit_price','stock_value_pup','mrp_price','sell_price','total_sell_price'])
                 ->make(true);
         }
 

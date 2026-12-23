@@ -88,6 +88,8 @@
                                 <th> Total Unit Transfer</th>
                                 <th> Total Unit Adjustment</th>
                                 <th> Total Unit Stock</th>
+                                <th>Purchase Unit Price</th>
+                                <th>Stock Value (Purchase Unit Price)</th>
                                 <th>Total Purcahse Amount</th>
                                 <th>Sell Price</th>
                                 <th>Total Sell Amount</th>
@@ -102,6 +104,8 @@
                                 <td id="footer_total_transfer"></td>
                                 <td id="footer_total_adjustment"></td>
                                 <td id="footer_total_stock"></td>
+                                <td></td>
+                                <td><span class="display_currency" id="footer_stock_value_pup" data-currency_symbol="true"></span></td>
                                 <td><span class="display_currency" id="footer_total_amount" data-currency_symbol ="true"></span></td>
                                 <td></td>
                                 <td><span class="display_currency" id="footer_total_sell_price" data-currency_symbol ="true"></span></td>
